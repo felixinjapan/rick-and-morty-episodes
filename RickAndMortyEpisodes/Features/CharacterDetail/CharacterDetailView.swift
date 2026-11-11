@@ -13,7 +13,7 @@ struct CharacterDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Export", systemImage: "square.and.arrow.down") {
+                    Button("Export", systemImage: "square.and.arrow.up") {
                         model.export()
                     }
                     .disabled(model.character == nil)
@@ -49,8 +49,10 @@ struct CharacterDetailView: View {
             } description: {
                 Text(message)
             } actions: {
-                Button("Retry") { Task { await model.load() } }
-                    .buttonStyle(.borderedProminent)
+                Button { Task { await model.load() } } label: {
+                    Text("Retry").foregroundStyle(Color.onAccent)
+                }
+                .buttonStyle(.borderedProminent)
             }
         case .loaded(let character):
             CharacterDetailContent(character: character)
@@ -86,6 +88,7 @@ private struct CharacterDetailContent: View {
         }
     }
 
+
     private var statusColor: Color {
         switch character.status.lowercased() {
         case "alive": .green
@@ -102,11 +105,14 @@ private struct ExportConfirmationView: View {
 
     var body: some View {
         NavigationStack {
+            // Scrolls so the content stays readable at the largest accessibility text sizes.
             ScrollView {
                 VStack(spacing: 20) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 56))
+                        .font(.largeTitle)
+                        .imageScale(.large)
                         .foregroundStyle(.green)
+                        .accessibilityHidden(true)
                     Text("Saved")
                         .font(.title2.bold())
                         .accessibilityIdentifier("export.confirmation")
@@ -115,7 +121,8 @@ private struct ExportConfirmationView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ShareLink(item: fileURL) {
-                        Label("Open in…", systemImage: "square.and.arrow.up")
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .foregroundStyle(Color.onAccent)
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -127,12 +134,14 @@ private struct ExportConfirmationView: View {
             }
             .accessibilityIdentifier("export.content")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                // The sheet only confirms a finished action, so it is dismissed with Close, not Done.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
                 }
             }
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 
