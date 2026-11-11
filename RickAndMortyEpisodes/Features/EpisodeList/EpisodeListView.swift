@@ -75,7 +75,7 @@ private struct EpisodeListFooter: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button("Retry") {
-                        Task { await model.retryLoadingPage() }
+                        Task { await model.loadNextPage() }
                     }
                     .buttonStyle(.bordered)
                 }
@@ -138,6 +138,6 @@ private struct LastUpdatedLabel: View {
 
 #if DEBUG
 #Preview {
-    EpisodeListView(repository: EpisodeRepository(api: RecordedRickAndMortyAPI(), store: InMemoryEpisodeStore()))
+    EpisodeListView(repository: EpisodeRepository(api: RecordedRickAndMortyAPI(), store: .preview))
 }
 #endif
