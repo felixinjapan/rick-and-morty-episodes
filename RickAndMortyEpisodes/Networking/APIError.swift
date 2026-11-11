@@ -26,13 +26,13 @@ extension APIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .offline:
-            "You appear to be offline. Check your connection, then try again."
+            "You appear to be offline."
         case .timedOut:
-            "The server took too long to respond. Try again in a moment."
+            "The server took too long to respond."
         case .transport:
-            "A network error occurred. Try again in a moment."
+            "A network error occurred."
         case .invalidResponse:
-            "The server sent an unexpected response. Try again later."
+            "The server sent an unexpected response."
         case .http(404):
             "This item could not be found."
         case .http(429):
@@ -40,9 +40,9 @@ extension APIError: LocalizedError {
         case .http(let statusCode) where statusCode >= 500:
             "The server is having problems. Please try again later."
         case .http:
-            "The request failed. Try again later."
+            "The request failed."
         case .decoding:
-            "The server's data could not be read. Try again later."
+            "The server's data could not be read."
         }
     }
 }

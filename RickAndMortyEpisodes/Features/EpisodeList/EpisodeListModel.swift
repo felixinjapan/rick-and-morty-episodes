@@ -156,6 +156,7 @@ final class EpisodeListModel {
         lastRefreshed = snapshot.refreshedAt
         nextPage = nil
         pageError = nil
+        refreshError = nil
         isLoadingPage = false
     }
 
@@ -165,6 +166,6 @@ final class EpisodeListModel {
         // available offline; there's no need to bother the user with it.
         guard let snapshot = try? await repository.saveCompleteList(episodes),
               generation == listGeneration else { return }
-        lastRefreshed = snapshot.refreshedAt
+        apply(snapshot)
     }
 }
