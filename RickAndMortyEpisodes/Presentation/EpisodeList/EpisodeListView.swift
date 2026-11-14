@@ -5,6 +5,7 @@ struct EpisodeListView: View {
     let viewModel: EpisodeListViewModel
     /// Passed on to the character screen this list navigates to.
     let characterRepository: any CharacterRepository
+    let exporter: CharacterExporter
 
 
     var body: some View {
@@ -18,6 +19,7 @@ struct EpisodeListView: View {
                     NavigationLink(value: episode) {
                         EpisodeRow(episode: episode)
                     }
+                    .accessibilityIdentifier("episode.row.\(episode.id)")
                 }
 
                 EpisodeListFooter(footer: viewModel.footer, viewModel: viewModel)
@@ -45,7 +47,7 @@ struct EpisodeListView: View {
                 EpisodeCharactersView(episode: episode)
             }
             .navigationDestination(for: CharacterRoute.self) { route in
-                CharacterDetailView(characterID: route.id, repository: characterRepository)
+                CharacterDetailView(characterID: route.id, repository: characterRepository, exporter: exporter)
             }
             .toolbar {
                 // A status item in the bottom toolbar (as in Mail) instead of a floating label,
@@ -147,14 +149,23 @@ private struct LastUpdatedLabel: View {
 }
 
 #if DEBUG
-#Preview {
-    let api = RecordedRickAndMortyAPI()
+#Preview("Loaded") {
+    episodeListPreview(api: RecordedRickAndMortyAPI())
+}
+
+#Preview("Offline") {
+    episodeListPreview(api: UnavailableRickAndMortyAPI())
+}
+
+@MainActor
+private func episodeListPreview(api: any RickAndMortyAPI) -> some View {
     EpisodeListView(
         viewModel: EpisodeListViewModel(
-            repository: DefaultEpisodeRepository(api: api, store: .preview),
+            repository: DefaultEpisodeRepository(api: api, store: .preview()),
             staleInterval: AppConfiguration.current.freshnessInterval
         ),
-        characterRepository: DefaultCharacterRepository(api: api)
+        characterRepository: DefaultCharacterRepository(api: api),
+        exporter: .preview
     )
 }
 #endif

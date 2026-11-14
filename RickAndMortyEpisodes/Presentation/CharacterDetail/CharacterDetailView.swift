@@ -3,8 +3,10 @@ import SwiftUI
 struct CharacterDetailView: View {
     @State private var viewModel: CharacterDetailViewModel
 
-    init(characterID: Int, repository: any CharacterRepository) {
-        _viewModel = State(initialValue: CharacterDetailViewModel(characterID: characterID, repository: repository))
+    init(characterID: Int, repository: any CharacterRepository, exporter: CharacterExporter) {
+        _viewModel = State(initialValue: CharacterDetailViewModel(
+            characterID: characterID, repository: repository, exporter: exporter
+        ))
     }
 
     var body: some View {
@@ -79,9 +81,9 @@ private struct CharacterDetailContent: View {
                         Image(systemName: "circle.fill")
                             .font(.caption2)
                             .imageScale(.small)
-                            .foregroundStyle(statusColor)
+                            .foregroundStyle(character.status.color)
                             .accessibilityHidden(true)
-                        Text(character.status)
+                        Text(character.status.title)
                     }
                 }
                 LabeledContent(String(localized: .characterDetailSpecies), value: character.species)
@@ -90,23 +92,25 @@ private struct CharacterDetailContent: View {
             }
         }
     }
-
-
-    private var statusColor: Color {
-        switch character.status.lowercased() {
-        case "alive": .green
-        case "dead": .red
-        default: .gray
-        }
-    }
 }
 
 #if DEBUG
-#Preview {
+#Preview("Loaded") {
     NavigationStack {
         CharacterDetailView(
             characterID: 1,
-            repository: DefaultCharacterRepository(api: RecordedRickAndMortyAPI())
+            repository: DefaultCharacterRepository(api: RecordedRickAndMortyAPI()),
+            exporter: .preview
+        )
+    }
+}
+
+#Preview("Offline") {
+    NavigationStack {
+        CharacterDetailView(
+            characterID: 1,
+            repository: DefaultCharacterRepository(api: UnavailableRickAndMortyAPI()),
+            exporter: .preview
         )
     }
 }
