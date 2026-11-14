@@ -10,7 +10,8 @@ struct EpisodeListViewModelTests {
         store: FileEpisodeStore = .temporary(),
         now: Date = fixedDate
     ) -> EpisodeListViewModel {
-        let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
+        // One clock for both, so a fetch made "later" is stamped later.
+        let repository = DefaultEpisodeRepository(api: api, store: store, now: { now })
         return EpisodeListViewModel(repository: repository, staleInterval: 3600, now: { now })
     }
 
@@ -49,15 +50,20 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [1, 2, 3])
     }
 
-    @Test("Simultaneous triggers load a page only once")
+    @Test("A second trigger while a page is loading is ignored", .timeLimit(.minutes(1)))
     func duplicateTriggersAreIgnored() async {
         let api = threePageAPI()
+        let gate = Gate()
+        await api.holdPage(1, until: gate)
         let viewModel = makeViewModel(api: api)
         await viewModel.start()
 
-        async let first: Void = viewModel.loadNextPage()
-        async let second: Void = viewModel.loadNextPage()
-        _ = await (first, second)
+        // Page 1 is held, so the second trigger is sure to arrive while it is loading.
+        let first = Task { await viewModel.loadNextPage() }
+        while await api.requestedPages.isEmpty { await Task.yield() }
+        await viewModel.loadNextPage()
+        await gate.open()
+        await first.value
 
         #expect(await api.requestedPages == [1])
         #expect(viewModel.episodes.count == 20)
@@ -146,11 +152,13 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [1])
     }
 
-    @Test("A failed refresh keeps the cached content and shows a banner")
+    @Test("A failed refresh keeps the cached content and shows a banner until a refresh succeeds")
     func failedRefreshKeepsContent() async throws {
         let api = StubAPI(pages: [1: .failure(APIError.offline)])
         let cached = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: fixedDate)
-        let viewModel = makeViewModel(api: api, store: try await .temporary(containing: cached))
+        let viewModel = makeViewModel(
+            api: api, store: try await .temporary(containing: cached), now: fixedDate.addingTimeInterval(60)
+        )
 
         await viewModel.start()
         await viewModel.refresh()
@@ -158,6 +166,12 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.episodes.map(\.id) == [1])
         #expect(viewModel.refreshError == DataError.offline.userMessage)
         #expect(viewModel.footer == .endReached(count: 1))
+
+        // Back online: pulling again replaces the list and removes the banner.
+        await api.setPage(1, .success(.make(ids: 1...20, hasNextPage: true)))
+        await viewModel.refresh()
+        #expect(viewModel.episodes.count == 20)
+        #expect(viewModel.refreshError == nil)
     }
 
     @Test("Loading another page keeps the refresh error while the list is still old")
@@ -168,7 +182,7 @@ struct EpisodeListViewModelTests {
         let viewModel = makeViewModel(api: api, store: try await .temporary(containing: cached))
         await viewModel.start()
         await viewModel.refresh()
-        #expect(viewModel.refreshError == DataError.offline.userMessage)
+        try #require(viewModel.refreshError == DataError.offline.userMessage)
 
         await viewModel.loadNextPage()
 
@@ -177,13 +191,13 @@ struct EpisodeListViewModelTests {
     }
 
     @Test("Pull-to-refresh starts the list again from a fresh page 1")
-    func refreshStartsFromFirstPage() async {
+    func refreshStartsFromFirstPage() async throws {
         let api = threePageAPI()
         let viewModel = makeViewModel(api: api)
         await viewModel.start()
         await viewModel.loadNextPage()
         await viewModel.loadNextPage()
-        #expect(viewModel.episodes.count == 40)
+        try #require(viewModel.episodes.count == 40)
 
         await viewModel.refresh()
 
@@ -201,7 +215,7 @@ struct EpisodeListViewModelTests {
         let viewModel = makeViewModel(api: api, store: store)
         await viewModel.start()
         await viewModel.refresh()
-        #expect(viewModel.refreshError != nil)
+        try #require(viewModel.refreshError != nil)
 
         let newer = EpisodeSnapshot(episodes: [.make(id: 2)], refreshedAt: fixedDate.addingTimeInterval(60))
         try await store.save(newer)
@@ -221,8 +235,8 @@ struct EpisodeListViewModelTests {
         let viewModel = EpisodeListViewModel(repository: repository, staleInterval: 3600, now: { currentDate })
         await viewModel.start()
         for _ in 0..<3 { await viewModel.loadNextPage() }
-        #expect(viewModel.episodes.count == 45)
-        #expect(viewModel.lastRefreshed == fixedDate)
+        try #require(viewModel.episodes.count == 45)
+        try #require(viewModel.lastRefreshed == fixedDate)
 
         currentDate = fixedDate.addingTimeInterval(7200)
         await viewModel.refreshIfNeeded()
@@ -274,14 +288,14 @@ struct EpisodeListViewModelTests {
     }
 
     @Test("Returning to the app rebuilds the list only when it replaced rows the user had loaded")
-    func listIdentityOnReturn() async {
+    func listIdentityOnReturn() async throws {
         let repository = DefaultEpisodeRepository(api: threePageAPI(), store: .temporary(), now: { fixedDate })
         var currentDate = fixedDate
         let viewModel = EpisodeListViewModel(repository: repository, staleInterval: 3600, now: { currentDate })
         await viewModel.start()
         await viewModel.loadNextPage()
         await viewModel.loadNextPage()
-        #expect(viewModel.episodes.count == 40)
+        try #require(viewModel.episodes.count == 40)
 
         // Back within the hour: nothing changes.
         await viewModel.refreshIfNeeded()

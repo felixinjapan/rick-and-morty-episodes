@@ -62,14 +62,16 @@ final class EpisodeFlowUITests: XCTestCase {
         XCTAssertTrue(character.waitForExistence(timeout: 5))
         character.tap()
 
-        XCTAssertTrue(element(containing: "Rick Sanchez").waitForExistence(timeout: 5))
+        // The name is also the navigation title, so match the Name row by its identifier.
+        let name = element(containing: "Rick Sanchez", identifier: "characterDetail.name")
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
         XCTAssertTrue(element(containing: "Earth (C-137)").exists)
         XCTAssertTrue(app.images["characterDetail.portraitUnavailable"].exists)
         XCTAssertFalse(app.progressIndicators["characterDetail.portraitLoading"].exists)
 
         // The episode count row can be below the image on small screens, and List only
         // creates cells that are on screen.
-        let episodeCount = element(containing: "51")
+        let episodeCount = element(containing: "51", identifier: "characterDetail.episodeCount")
         if !episodeCount.exists { app.swipeUp() }
         XCTAssertTrue(episodeCount.waitForExistence(timeout: 5))
 
@@ -80,10 +82,18 @@ final class EpisodeFlowUITests: XCTestCase {
 
     /// `LabeledContent` may expose its label and value as one accessibility element
     /// ("Origin, Earth (C-137)"), so match on containment rather than the exact text.
-    private func element(containing text: String) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", text))
-            .firstMatch
+    private func element(containing text: String, identifier: String? = nil) -> XCUIElement {
+        var query = app.descendants(matching: .any)
+        if let identifier {
+            query = query.matching(identifier: identifier)
+        }
+        return query.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// The system share sheet. `activityCollectionView` is UIKit's own identifier, not the
+    /// app's, so if an iOS update renames it, this is the one place to change.
+    private var shareSheet: XCUIElement {
+        app.collectionViews["activityCollectionView"]
     }
 
     func testExportRemainsReachableAtLargestAccessibilityTextSize() {
@@ -103,6 +113,8 @@ final class EpisodeFlowUITests: XCTestCase {
         character.tap()
         let export = app.buttons["characterDetail.export"]
         XCTAssertTrue(export.waitForExistence(timeout: 5))
+        // The button is there from the start but disabled until the character has loaded.
+        XCTAssertTrue(export.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         export.tap()
         XCTAssertTrue(app.staticTexts["export.confirmation"].waitForExistence(timeout: 5))
 
@@ -119,6 +131,6 @@ final class EpisodeFlowUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         share.tap()
-        XCTAssertTrue(app.collectionViews["activityCollectionView"].waitForExistence(timeout: 5))
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5), "The share sheet should open for the exported file")
     }
 }
