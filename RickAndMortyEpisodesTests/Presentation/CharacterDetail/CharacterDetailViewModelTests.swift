@@ -33,7 +33,7 @@ struct CharacterDetailViewModelTests {
         await viewModel.load()
         viewModel.export()
 
-        #expect(viewModel.state == .failed(message: EpisodeError.notFound.userMessage))
+        #expect(viewModel.state == .failed(message: DataError.notFound.userMessage))
         #expect(viewModel.exportedFile == nil)
     }
 
@@ -45,13 +45,15 @@ struct CharacterDetailViewModelTests {
         defer { try? FileManager.default.removeItem(at: blocker) }
         let repository = DefaultCharacterRepository(api: StubAPI(characters: [1: .success(.rick)]))
         let viewModel = CharacterDetailViewModel(
-            characterID: 1, repository: repository, exporter: CharacterExporter(directory: blocker.appending(path: "Exports"))
+            characterID: 1, repository: repository,
+            exporter: CharacterExporter(directory: blocker.appending(path: "Exports"))
         )
 
         await viewModel.load()
         viewModel.export()
 
-        #expect(viewModel.exportError != nil)
+        #expect(viewModel.isShowingExportError)
+        #expect(viewModel.exportErrorMessage.isEmpty == false)
         #expect(viewModel.exportedFile == nil)
     }
 }

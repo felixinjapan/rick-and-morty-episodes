@@ -7,12 +7,11 @@ struct EpisodeListView: View {
     let characterRepository: any CharacterRepository
     let exporter: CharacterExporter
 
-
     var body: some View {
         NavigationStack {
             List {
                 if let refreshError = viewModel.refreshError {
-                    RefreshErrorBanner(message: refreshError, lastRefreshed: viewModel.lastRefreshed)
+                    RefreshErrorBanner(message: refreshError)
                 }
 
                 ForEach(viewModel.episodes) { episode in
@@ -34,10 +33,8 @@ struct EpisodeListView: View {
                     } description: {
                         Text(message)
                     } actions: {
-                        Button { Task { await viewModel.loadNextPage() } } label: {
-                            Text(.commonRetry).foregroundStyle(Color.onAccent)
-                        }
-                        .buttonStyle(.borderedProminent)
+                        Button(.commonRetry) { Task { await viewModel.loadNextPage() } }
+                            .buttonStyle(.bordered)
                     }
                     .accessibilityIdentifier("episodeList.loadError")
                 }
@@ -107,7 +104,6 @@ private struct EpisodeListFooter: View {
 
 private struct RefreshErrorBanner: View {
     let message: String
-    let lastRefreshed: Date?
 
     var body: some View {
         Label {
@@ -150,21 +146,21 @@ private struct LastUpdatedLabel: View {
 
 #if DEBUG
 #Preview("Loaded") {
-    episodeListPreview(api: RecordedRickAndMortyAPI())
+    episodeListPreview(AppDependencies.makePreviewRepositories())
 }
 
 #Preview("Offline") {
-    episodeListPreview(api: UnavailableRickAndMortyAPI())
+    episodeListPreview(AppDependencies.makePreviewRepositories(networkUnavailable: true))
 }
 
 @MainActor
-private func episodeListPreview(api: any RickAndMortyAPI) -> some View {
+private func episodeListPreview(_ repositories: AppDependencies.Repositories) -> some View {
     EpisodeListView(
         viewModel: EpisodeListViewModel(
-            repository: DefaultEpisodeRepository(api: api, store: .preview()),
+            repository: repositories.episodes,
             staleInterval: AppConfiguration.current.freshnessInterval
         ),
-        characterRepository: DefaultCharacterRepository(api: api),
+        characterRepository: repositories.characters,
         exporter: .preview
     )
 }

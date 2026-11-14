@@ -26,16 +26,10 @@ struct CharacterDetailView: View {
             .sheet(item: $viewModel.exportedFile) { file in
                 ExportConfirmationView(fileURL: file.url)
             }
-            .alert(
-                .characterDetailExportFailedTitle,
-                isPresented: Binding(
-                    get: { viewModel.exportError != nil },
-                    set: { if !$0 { viewModel.exportError = nil } }
-                )
-            ) {
+            .alert(.characterDetailExportFailedTitle, isPresented: $viewModel.isShowingExportError) {
                 Button(role: .cancel) {} label: { Text(.commonOk) }
             } message: {
-                Text(viewModel.exportError ?? "")
+                Text(viewModel.exportErrorMessage)
             }
     }
 
@@ -51,10 +45,8 @@ struct CharacterDetailView: View {
             } description: {
                 Text(message)
             } actions: {
-                Button { Task { await viewModel.load() } } label: {
-                    Text(.commonRetry).foregroundStyle(Color.onAccent)
-                }
-                .buttonStyle(.borderedProminent)
+                Button(.commonRetry) { Task { await viewModel.load() } }
+                    .buttonStyle(.bordered)
             }
         case .loaded(let character):
             CharacterDetailContent(character: character)
@@ -88,7 +80,9 @@ private struct CharacterDetailContent: View {
                 }
                 LabeledContent(String(localized: .characterDetailSpecies), value: character.species)
                 LabeledContent(String(localized: .characterDetailOrigin), value: character.originName)
-                LabeledContent(String(localized: .characterDetailEpisodes), value: character.episodeCount, format: .number)
+                LabeledContent(
+                    String(localized: .characterDetailEpisodes), value: character.episodeCount, format: .number
+                )
             }
         }
     }
@@ -99,7 +93,7 @@ private struct CharacterDetailContent: View {
     NavigationStack {
         CharacterDetailView(
             characterID: 1,
-            repository: DefaultCharacterRepository(api: RecordedRickAndMortyAPI()),
+            repository: AppDependencies.makePreviewRepositories().characters,
             exporter: .preview
         )
     }
@@ -109,7 +103,7 @@ private struct CharacterDetailContent: View {
     NavigationStack {
         CharacterDetailView(
             characterID: 1,
-            repository: DefaultCharacterRepository(api: UnavailableRickAndMortyAPI()),
+            repository: AppDependencies.makePreviewRepositories(networkUnavailable: true).characters,
             exporter: .preview
         )
     }

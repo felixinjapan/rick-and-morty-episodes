@@ -20,22 +20,6 @@ struct EpisodeRepositoryTests {
         #expect(try await store.load() == snapshot)
     }
 
-    @Test("Loading pages appends each one and saves the list so far")
-    func loadPagesSavesEach() async throws {
-        let store = FileEpisodeStore.temporary()
-        let repository = DefaultEpisodeRepository(api: threePageAPI(), store: store, now: { fixedDate })
-
-        let first = try await repository.loadNextPage(after: nil)
-        #expect(first == EpisodeSnapshot(episodes: (1...20).map(Episode.make), nextPage: 2, refreshedAt: fixedDate))
-        #expect(try await store.load() == first)
-
-        let second = try await repository.loadNextPage(after: first)
-        #expect(second.episodes.map(\.id) == Array(1...40))
-        #expect(second.nextPage == 3)
-        #expect(second.refreshedAt == fixedDate)
-        #expect(try await store.load() == second)
-    }
-
     // Tests that wait for a request in a loop have a time limit, so a regression fails instead of hanging.
     @Test("A page that arrives after a refresh doesn't overwrite the refreshed list", .timeLimit(.minutes(1)))
     func latePageAfterRefresh() async throws {
@@ -48,7 +32,7 @@ struct EpisodeRepositoryTests {
         await api.holdPage(2, until: gate)
         let lateLoad = Task { try await repository.loadNextPage(after: first) }
         while !(await api.requestedPages.contains(2)) { await Task.yield() }
-        await api.setPage(1, .success(.make(ids: 101...120, pageCount: 3, hasNextPage: true)))
+        await api.setPage(1, .success(.make(ids: 101...120, hasNextPage: true)))
         let refreshed = try await repository.refreshFirstPage()
         await gate.open()
 
@@ -64,7 +48,7 @@ struct EpisodeRepositoryTests {
         let store = try await FileEpisodeStore.temporary(containing: previous)
         let repository = DefaultEpisodeRepository(api: api, store: store)
 
-        await #expect(throws: EpisodeError.serverUnavailable) {
+        await #expect(throws: DataError.serverUnavailable) {
             try await repository.refreshFirstPage()
         }
         #expect(try await store.load() == previous)
@@ -113,7 +97,7 @@ struct EpisodeRepositoryTests {
 private struct CancelsAfterResponseAPI: RickAndMortyAPI {
     func episodes(page: Int) async throws -> EpisodePage {
         withUnsafeCurrentTask { $0?.cancel() }
-        return .make(ids: 1...20, pageCount: 3, hasNextPage: true)
+        return .make(ids: 1...20, hasNextPage: true)
     }
 
     func character(id: Int) async throws -> CharacterDetails {

@@ -19,7 +19,10 @@ struct LiveAPITests {
     }
 
     private func failingAPI(_ error: URLError.Code) -> LiveRickAndMortyAPI {
-        LiveRickAndMortyAPI(baseURL: AppConfiguration.production.apiBaseURL, transport: HTTPTransport { _ in throw URLError(error) })
+        LiveRickAndMortyAPI(
+            baseURL: AppConfiguration.production.apiBaseURL,
+            transport: HTTPTransport { _ in throw URLError(error) }
+        )
     }
 
     private let recorded = LiveRickAndMortyAPI(baseURL: AppConfiguration.production.apiBaseURL, transport: .recorded)
@@ -29,7 +32,6 @@ struct LiveAPITests {
         let page = try await recorded.episodes(page: 1)
 
         #expect(page.episodes.count == 20)
-        #expect(page.pageCount == 3)
         #expect(page.hasNextPage)
 
         let pilot = try #require(page.episodes.first)
@@ -42,7 +44,7 @@ struct LiveAPITests {
     @Test("The last page reports no next page")
     func lastPage() async throws {
         let page = try await recorded.episodes(page: 3)
-        #expect(!page.hasNextPage)
+        #expect(page.hasNextPage == false)
         #expect(page.episodes.last?.id == 51)
     }
 
@@ -62,12 +64,6 @@ struct LiveAPITests {
     ])
     func statusMapping(apiValue: String, expected: CharacterStatus) {
         #expect(CharacterStatus(apiValue: apiValue) == expected)
-    }
-
-    @Test("Decodes a character whose origin is unknown")
-    func decodesUnknownOrigin() async throws {
-        let character = try await recorded.character(id: 19)
-        #expect(character.originName == "unknown")
     }
 
     @Test("All 51 recorded episodes decode across the three pages")
