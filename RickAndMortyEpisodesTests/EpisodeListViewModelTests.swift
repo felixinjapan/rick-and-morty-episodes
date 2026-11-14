@@ -217,7 +217,8 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages.filter { $0 == 1 }.count == 2)
     }
 
-    @Test("Cancelling the final page's footer does not discard the completed cache")
+    // Waits for a request in a loop; the time limit turns a regression into a failure, not a hang.
+    @Test("Cancelling the final page's footer does not discard the completed cache", .timeLimit(.minutes(1)))
     func cancelledFinalPageStillPersists() async throws {
         let api = threePageAPI()
         let gate = Gate()
@@ -239,7 +240,56 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.lastRefreshed == fixedDate)
     }
 
-    @Test("The refresh indicator stays visible until every overlapping refresh finishes")
+    @Test("Returning to the app while a refresh is running doesn't start another", .timeLimit(.minutes(1)))
+    func noDuplicateRefreshOnReturn() async throws {
+        let api = threePageAPI()
+        let gate = Gate()
+        await api.holdPage(1, until: gate)
+        let cached = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: fixedDate)
+        let viewModel = makeViewModel(api: api, store: try await .temporary(containing: cached), now: fixedDate.addingTimeInterval(7200))
+
+        // Launch with a stale cache starts a refresh; the app becomes active while it runs.
+        let launch = Task { await viewModel.start() }
+        while await api.requestedPages.isEmpty { await Task.yield() }
+        await viewModel.refreshIfNeeded()
+
+        #expect(await api.requestedPages == [1])
+        await gate.open()
+        await launch.value
+        #expect(viewModel.episodes.count == 20)
+    }
+
+    @Test("Returning to the app rebuilds the list only when it replaced rows the user had loaded")
+    func listIdentityOnReturn() async {
+        let repository = DefaultEpisodeRepository(api: threePageAPI(), store: .temporary(), now: { fixedDate })
+        var currentDate = fixedDate
+        let viewModel = EpisodeListViewModel(repository: repository, staleInterval: 3600, now: { currentDate })
+        await viewModel.start()
+        await viewModel.loadNextPage()
+        await viewModel.loadNextPage()
+        #expect(viewModel.episodes.count == 40)
+
+        // Back within the hour: nothing changes.
+        await viewModel.refreshIfNeeded()
+        #expect(viewModel.listIdentity == 0)
+
+        // Back after two hours: a fresh page 1 replaces the 40 loaded rows.
+        currentDate = fixedDate.addingTimeInterval(7200)
+        await viewModel.refreshIfNeeded()
+        #expect(viewModel.episodes.count == 20)
+        #expect(viewModel.listIdentity == 1)
+
+        // Only page 1 loaded: a refresh updates it in place.
+        await viewModel.refreshIfNeeded()
+        #expect(viewModel.listIdentity == 1)
+
+        // Page loads and pull-to-refresh never rebuild the list.
+        await viewModel.loadNextPage()
+        await viewModel.refresh()
+        #expect(viewModel.listIdentity == 1)
+    }
+
+    @Test("The refresh indicator stays visible until every overlapping refresh finishes", .timeLimit(.minutes(1)))
     func overlappingRefreshIndicator() async {
         let api = threePageAPI()
         let slowGate = Gate()
