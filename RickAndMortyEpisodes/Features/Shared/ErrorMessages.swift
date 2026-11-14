@@ -1,16 +1,16 @@
 import Foundation
 
 extension EpisodeError {
-    /// The sentence shown to the user.
+    /// The sentence shown to the user, from the string catalog.
     var message: String {
         switch self {
-        case .offline: "You appear to be offline. Check your connection, then try again."
-        case .timedOut: "The server took too long to respond. Try again in a moment."
-        case .notFound: "This item could not be found."
-        case .rateLimited: "Too many requests. Please try again in a moment."
-        case .serverUnavailable: "The server is having problems. Please try again later."
-        case .unreadableData: "The server's data could not be read. Try again later."
-        case .failed: "Something went wrong. Try again in a moment."
+        case .offline: String(localized: .errorOffline)
+        case .timedOut: String(localized: .errorTimedOut)
+        case .notFound: String(localized: .errorNotFound)
+        case .rateLimited: String(localized: .errorRateLimited)
+        case .serverUnavailable: String(localized: .errorServerUnavailable)
+        case .unreadableData: String(localized: .errorUnreadableData)
+        case .failed: String(localized: .errorFailed)
         }
     }
 }

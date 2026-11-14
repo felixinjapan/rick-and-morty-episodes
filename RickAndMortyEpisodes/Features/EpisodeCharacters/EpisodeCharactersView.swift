@@ -10,23 +10,25 @@ struct CharacterRoute: Hashable {
 struct EpisodeCharactersView: View {
     let episode: Episode
 
+
     var body: some View {
         List {
             Section {
                 ForEach(episode.characterIDs, id: \.self) { id in
                     NavigationLink(value: CharacterRoute(id: id)) {
-                        Label("Character #\(id)", systemImage: "person.crop.circle")
+                        Label(.characterTitle(id), systemImage: "person.crop.circle")
                     }
                 }
             } header: {
-                Text("\(episode.code) · \(episode.formattedAirDate)")
+                // Data and punctuation only, so nothing to translate.
+                Text(verbatim: "\(episode.code) · \(episode.formattedAirDate)")
             } footer: {
-                Text("\(episode.characterIDs.count) characters")
+                Text(.episodeCharactersCount(episode.characterIDs.count))
             }
         }
         .overlay {
             if episode.characterIDs.isEmpty {
-                ContentUnavailableView("No Characters", systemImage: "person.slash")
+                ContentUnavailableView(.episodeCharactersEmpty, systemImage: "person.slash")
             }
         }
         .navigationTitle(episode.name)
