@@ -13,6 +13,9 @@ actor DefaultEpisodeRepository: EpisodeRepository {
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultEpisodeRepository")
     private var characterCache: [Int: CharacterDetails] = [:]
+    /// The list as last loaded, refreshed or read from disk. A page is only appended to
+    /// this list, so a page that arrives after a refresh can't overwrite the newer list.
+    private var latest: EpisodeSnapshot?
 
     init(
         api: any RickAndMortyAPI,
@@ -26,61 +29,79 @@ actor DefaultEpisodeRepository: EpisodeRepository {
 
     // MARK: - Episodes
 
-    /// The persisted list, or `nil` if there is none or it can't be read.
+    /// The list to show: the saved one or the one last loaded, whichever is newer. The disk
+    /// can be newer when a background refresh saved while the app was suspended.
     /// A corrupt cache isn't fatal: the app falls back to loading from the network.
-    func cachedSnapshot() async -> EpisodeSnapshot? {
+    func currentSnapshot() async -> EpisodeSnapshot? {
         do {
-            return try await store.load()
+            if let saved = try await store.load(), saved.refreshedAt > (latest?.refreshedAt ?? .distantPast) {
+                latest = saved
+            }
         } catch {
             logger.error("Failed to read episode cache: \(error.localizedDescription, privacy: .public)")
-            return nil
         }
+        return latest
     }
 
-    /// One page for incremental loading while the user scrolls (first launch, no cache yet).
-    func episodesPage(_ page: Int) async throws -> EpisodePage {
-        try await translatingErrors { try await api.episodes(page: page) }
-    }
-
-    /// Persists a list that was fully loaded page by page.
-    func save(_ snapshot: EpisodeSnapshot) async throws {
-        try await translatingErrors { try await store.save(snapshot) }
-    }
-
-    /// Fetches every page and replaces the cache as one unit.
-    ///
-    /// Overlapping refreshes (e.g. pull-to-refresh while the background task runs) are
-    /// not merged: each fetches a complete list, and the store writes them one at a time,
-    /// so the cache always holds a complete list.
-    func refreshAll() async throws -> EpisodeSnapshot {
-        try await translatingErrors { try await fetchAndSaveAllPages() }
-    }
-
-    private func fetchAndSaveAllPages() async throws -> EpisodeSnapshot {
-        let api = self.api
-        let firstPage = try await api.episodes(page: 1)
-        var pages: [Int: [Episode]] = [1: firstPage.episodes]
-
-        // The first page tells us how many pages exist; fetch the rest in parallel.
-        if firstPage.pageCount > 1 {
-            try await withThrowingTaskGroup(of: (Int, [Episode]).self) { group in
-                for page in 2...firstPage.pageCount {
-                    group.addTask { (page, try await api.episodes(page: page).episodes) }
-                }
-                for try await (page, episodes) in group {
-                    pages[page] = episodes
-                }
-            }
+    /// Loads the page after `current` (page 1 when `current` is `nil`), appends it, saves
+    /// the result and returns it. Each page is saved as it arrives, so the list reopens
+    /// where the user left it.
+    func loadNextPage(after current: EpisodeSnapshot?) async throws -> EpisodeSnapshot {
+        let page: Int
+        if let current {
+            guard let next = current.nextPage else { return current }
+            page = next
+        } else {
+            page = 1
         }
 
-        // Never persist a partial result: if anything failed or was cancelled, the
-        // previous snapshot stays as it was.
-        try Task.checkCancellation()
+        let loaded = try await translatingErrors { try await api.episodes(page: page) }
 
-        let episodes = pages.keys.sorted().flatMap { pages[$0] ?? [] }
-        let snapshot = EpisodeSnapshot(episodes: episodes, refreshedAt: now())
-        try await store.save(snapshot)
+        // A refresh replaced the list while this page was loading: drop the page and
+        // return the newer list, instead of saving the old one over it.
+        if latest != current, let latest {
+            return latest
+        }
+
+        let snapshot = EpisodeSnapshot(
+            episodes: (current?.episodes ?? []) + loaded.episodes,
+            nextPage: loaded.hasNextPage ? page + 1 : nil,
+            // "Last updated" and the staleness check refer to when page 1 was fetched.
+            refreshedAt: current?.refreshedAt ?? now()
+        )
+        latest = snapshot
+        await persist(snapshot)
         return snapshot
+    }
+
+    /// Fetches page 1 and saves it as the new start of the list. Pages the user had loaded
+    /// beyond it are dropped from the cache; they load again as the user scrolls.
+    ///
+    /// One request however many pages the API has, so it also fits easily in the short
+    /// time a background task gets. Overlapping refreshes are not merged: each saves a
+    /// valid first page, and the store writes them one at a time.
+    func refreshFirstPage() async throws -> EpisodeSnapshot {
+        let firstPage = try await translatingErrors { try await api.episodes(page: 1) }
+        // Saved even if cancellation arrives now: the page is valid, and saving it is one
+        // small atomic write, so the request isn't wasted.
+        let snapshot = EpisodeSnapshot(
+            episodes: firstPage.episodes,
+            nextPage: firstPage.hasNextPage ? 2 : nil,
+            refreshedAt: now()
+        )
+        latest = snapshot
+        await persist(snapshot)
+        return snapshot
+    }
+
+    /// Saves the list. A failed save only means it won't be available offline, so it is
+    /// logged rather than reported to the user.
+    private func persist(_ snapshot: EpisodeSnapshot) async {
+        do {
+            try await store.save(snapshot)
+        } catch {
+            logger.error("Failed to save episode cache: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: - Characters
@@ -107,21 +128,7 @@ actor DefaultEpisodeRepository: EpisodeRepository {
             throw cancellation
         } catch {
             logger.error("Request failed: \(String(describing: error), privacy: .public)")
-            throw Self.domainError(for: error)
-        }
-    }
-
-    static func domainError(for error: any Error) -> EpisodeError {
-        guard let apiError = error as? APIError else { return .failed }
-        switch apiError {
-        case .offline: return .offline
-        case .timedOut: return .timedOut
-        case .http(404): return .notFound
-        case .http(429): return .rateLimited
-        case .http(let status) where status >= 500: return .serverUnavailable
-        case .invalidResponse: return .serverUnavailable
-        case .decoding: return .unreadableData
-        case .transport, .http: return .failed
+            throw (error as? APIError)?.toDomain() ?? EpisodeError.failed
         }
     }
 }

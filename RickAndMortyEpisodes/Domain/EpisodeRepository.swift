@@ -7,17 +7,18 @@ import Foundation
 /// Throwing methods throw `EpisodeError`, or `CancellationError` when the calling task
 /// is cancelled.
 protocol EpisodeRepository: Sendable {
-    /// The persisted list, or `nil` if there is none or it can't be read.
-    func cachedSnapshot() async -> EpisodeSnapshot?
+    /// The list to show: the saved one or the one last loaded, whichever is newer.
+    /// `nil` when there is neither.
+    func currentSnapshot() async -> EpisodeSnapshot?
 
-    /// One page for incremental loading while the user scrolls (first launch, no cache yet).
-    func episodesPage(_ page: Int) async throws -> EpisodePage
+    /// Loads the page after `current` (page 1 when `current` is `nil`), appends it, saves
+    /// the result and returns it. If a refresh replaced the list while the page was
+    /// loading, the page is dropped and the newer list is returned instead.
+    func loadNextPage(after current: EpisodeSnapshot?) async throws -> EpisodeSnapshot
 
-    /// Persists a list that was fully loaded page by page.
-    func save(_ snapshot: EpisodeSnapshot) async throws
-
-    /// Fetches every page and replaces the cache as one unit.
-    func refreshAll() async throws -> EpisodeSnapshot
+    /// Fetches page 1 and saves it as the new start of the list. Deeper pages load again
+    /// as the user scrolls, so a refresh costs one request however many pages exist.
+    func refreshFirstPage() async throws -> EpisodeSnapshot
 
     /// Details of one character.
     func character(id: Int) async throws -> CharacterDetails
