@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct EpisodeListView: View {
-    /// Owned by the app, which also forwards foreground events to it (see `RickAndMortyEpisodesApp`).
+    /// Owned by AppCoordinator, which also forwards foreground refreshes to this instance.
     let viewModel: EpisodeListViewModel
-    /// Passed on to the character screen this list navigates to.
-    let characterRepository: any CharacterRepository
-    let exporter: any CharacterExporting
+    /// Builds the character screen for a route. The composition root supplies it, so this view knows
+    /// the route but not what the character screen depends on.
+    let makeCharacterDetail: (CharacterRoute) -> CharacterDetailView
 
     var body: some View {
         NavigationStack {
@@ -30,7 +30,7 @@ struct EpisodeListView: View {
                 EpisodeCharactersView(episode: episode)
             }
             .navigationDestination(for: CharacterRoute.self) { route in
-                CharacterDetailView(characterID: route.id, repository: characterRepository, exporter: exporter)
+                makeCharacterDetail(route)
             }
             .toolbar {
                 // A status item in the bottom toolbar (as in Mail) instead of a floating label,
@@ -152,22 +152,31 @@ private struct LastUpdatedLabel: View {
 
 #if DEBUG
 #Preview("Loaded") {
-    episodeListPreview(AppDependencies.makePreviewRepositories())
+    episodeListPreview()
 }
 
 #Preview("Offline") {
-    episodeListPreview(AppDependencies.makePreviewRepositories(networkUnavailable: true))
+    episodeListPreview(networkUnavailable: true)
 }
 
 @MainActor
-private func episodeListPreview(_ repositories: AppDependencies.Repositories) -> some View {
-    EpisodeListView(
+private func episodeListPreview(networkUnavailable: Bool = false) -> some View {
+    let configuration = AppConfiguration.production
+    let repositories = AppDependencies.makePreviewRepositories(
+        configuration: configuration, networkUnavailable: networkUnavailable
+    )
+    return EpisodeListView(
         viewModel: EpisodeListViewModel(
             repository: repositories.episodes,
-            staleInterval: AppConfiguration.current.freshnessInterval
+            staleInterval: configuration.freshnessInterval
         ),
-        characterRepository: repositories.characters,
-        exporter: AppDependencies.makePreviewExporter()
+        makeCharacterDetail: { route in
+            CharacterDetailView(
+                characterID: route.id,
+                repository: repositories.characters,
+                exporter: AppDependencies.makePreviewExporter()
+            )
+        }
     )
 }
 #endif
