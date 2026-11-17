@@ -1,11 +1,8 @@
 import Foundation
 
-/// Writes a character's details to a plain-text file in `directory`. The app passes
-/// Documents/Exports (see `AppDependencies.makeExporter()`), which the Files app shows.
 struct CharacterExporter: CharacterExporting {
     let directory: URL
 
-    /// The file contents. Kept separate from file I/O so it can be tested directly.
     static func text(for character: CharacterDetails) -> String {
         """
         Name: \(character.name)
@@ -17,13 +14,10 @@ struct CharacterExporter: CharacterExporting {
         """
     }
 
-    /// e.g. "Character-1-Rick-Sanchez.txt". Exporting the same character again replaces the file.
     static func fileName(for character: CharacterDetails) -> String {
-        let allowed = CharacterSet.alphanumerics
-        let words = character.name.unicodeScalars
-            .map { allowed.contains($0) ? String($0) : " " }
-            .joined()
-            .split(separator: " ")
+        let words = character.name
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
         let slug = words.isEmpty ? "Unknown" : words.joined(separator: "-")
         return "Character-\(character.id)-\(slug).txt"
     }
