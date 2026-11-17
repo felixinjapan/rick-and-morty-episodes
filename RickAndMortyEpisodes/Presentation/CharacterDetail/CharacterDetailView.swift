@@ -2,23 +2,32 @@ import SwiftUI
 
 struct CharacterDetailView: View {
     @State private var viewModel: CharacterDetailViewModel
+    private let initialName: String?
     private let repository: any CharacterRepository
 
-    init(characterID: Int, repository: any CharacterRepository, exporter: any CharacterExporting) {
+    init(
+        route: CharacterRoute,
+        repository: any CharacterRepository,
+        exporter: any CharacterExporting
+    ) {
+        initialName = route.name
         self.repository = repository
         _viewModel = State(initialValue: CharacterDetailViewModel(
-            characterID: characterID, repository: repository, exporter: exporter
+            characterID: route.id, repository: repository, exporter: exporter
         ))
     }
 
     var body: some View {
         content
-            .navigationTitle(viewModel.character?.name ?? String(localized: .characterTitle(viewModel.characterID)))
+            .navigationTitle(viewModel.character?.name ?? initialName ?? String(localized: .characterDetailTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(.characterDetailExport, systemImage: "square.and.arrow.up") {
+                    Button {
                         viewModel.export()
+                    } label: {
+                        Label(.characterDetailExport, systemImage: "square.and.arrow.up")
+                            .labelStyle(.iconOnly)
                     }
                     .disabled(viewModel.character == nil)
                     .accessibilityIdentifier("characterDetail.export")
@@ -40,6 +49,7 @@ struct CharacterDetailView: View {
         switch viewModel.state {
         case .loading:
             ProgressView()
+                .accessibilityLabel(.characterDetailLoading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             ContentUnavailableView {
@@ -65,13 +75,19 @@ private struct CharacterDetailContent: View {
     var body: some View {
         List {
             Section {
-                CharacterPortrait(character: character, repository: repository)
-                    .listRowBackground(Color.clear)
+                VStack(spacing: 16) {
+                    CharacterPortrait(character: character, repository: repository)
+                    Text(character.name)
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("characterDetail.name")
+                }
+                .padding(.vertical, 8)
+                .listRowBackground(Color.clear)
             }
 
             Section(.characterDetailDetails) {
-                LabeledContent(String(localized: .characterDetailName), value: character.name)
-                    .accessibilityIdentifier("characterDetail.name")
                 LabeledContent(String(localized: .characterDetailStatus)) {
                     // An SF Symbol, not a fixed-size shape, so the dot scales with Dynamic Type.
                     HStack(spacing: 6) {
@@ -81,13 +97,18 @@ private struct CharacterDetailContent: View {
                             .foregroundStyle(character.status.color)
                             .accessibilityHidden(true)
                         Text(character.status.title)
+                            .foregroundStyle(.primary)
                     }
                 }
-                LabeledContent(String(localized: .characterDetailSpecies), value: character.species)
-                LabeledContent(String(localized: .characterDetailOrigin), value: character.originName)
-                LabeledContent(
-                    String(localized: .characterDetailEpisodes), value: character.episodeCount, format: .number
-                )
+                LabeledContent(String(localized: .characterDetailSpecies)) {
+                    Text(character.species).foregroundStyle(.primary)
+                }
+                LabeledContent(String(localized: .characterDetailOrigin)) {
+                    Text(character.originName).foregroundStyle(.primary)
+                }
+                LabeledContent(String(localized: .characterDetailEpisodes)) {
+                    Text(character.episodeCount, format: .number).foregroundStyle(.primary)
+                }
                 .accessibilityIdentifier("characterDetail.episodeCount")
             }
         }
@@ -98,7 +119,7 @@ private struct CharacterDetailContent: View {
 #Preview("Loaded") {
     NavigationStack {
         CharacterDetailView(
-            characterID: 1,
+            route: CharacterRoute(id: 1, name: nil),
             repository: AppDependencies.makePreviewRepositories(configuration: .production).characters,
             exporter: AppDependencies.makePreviewExporter()
         )
@@ -108,7 +129,7 @@ private struct CharacterDetailContent: View {
 #Preview("Offline") {
     NavigationStack {
         CharacterDetailView(
-            characterID: 1,
+            route: CharacterRoute(id: 1, name: nil),
             repository: AppDependencies.makePreviewRepositories(configuration: .production, networkUnavailable: true).characters,
             exporter: AppDependencies.makePreviewExporter()
         )

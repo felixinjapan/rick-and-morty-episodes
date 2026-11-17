@@ -3,6 +3,7 @@ import SwiftUI
 struct EpisodeListView: View {
     /// Owned by AppCoordinator, which also forwards foreground refreshes to this instance.
     let viewModel: EpisodeListViewModel
+    let characterRepository: any CharacterRepository
     let makeCharacterDetail: (CharacterRoute) -> CharacterDetailView
 
     var body: some View {
@@ -24,7 +25,7 @@ struct EpisodeListView: View {
             }
             .navigationTitle(.episodeListTitle)
             .navigationDestination(for: Episode.self) { episode in
-                EpisodeCharactersView(episode: episode)
+                EpisodeCharactersView(episode: episode, repository: characterRepository)
             }
             .navigationDestination(for: CharacterRoute.self) { route in
                 makeCharacterDetail(route)
@@ -135,7 +136,7 @@ private struct LastUpdatedLabel: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.primary.opacity(0.7))
         // Size to the text so the toolbar doesn't truncate it to "Las…".
         .fixedSize()
     }
@@ -161,9 +162,10 @@ private func episodeListPreview(networkUnavailable: Bool = false) -> some View {
             repository: repositories.episodes,
             staleInterval: configuration.freshnessInterval
         ),
+        characterRepository: repositories.characters,
         makeCharacterDetail: { route in
             CharacterDetailView(
-                characterID: route.id,
+                route: route,
                 repository: repositories.characters,
                 exporter: AppDependencies.makePreviewExporter()
             )
