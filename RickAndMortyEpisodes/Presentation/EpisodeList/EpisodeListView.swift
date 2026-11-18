@@ -42,34 +42,53 @@ struct EpisodeListView: View {
     }
 
     private var episodeList: some View {
-        let seasons = Dictionary(grouping: viewModel.episodes, by: \.seasonNumber)
-        return List {
+        List {
             if let refreshErrorMessage = viewModel.refreshErrorMessage {
-                RefreshErrorBanner(message: refreshErrorMessage)
+                RefreshErrorBanner(message: refreshErrorMessage) {
+                    await viewModel.refresh()
+                }
             }
 
-            ForEach(seasons.keys.sorted { ($0 ?? .max) < ($1 ?? .max) }, id: \.self) { season in
-                let episodes = seasons[season, default: []]
+            ForEach(viewModel.seasonGroups) { group in
                 Section {
-                    ForEach(episodes) { episode in
+                    ForEach(group.episodes) { episode in
                         NavigationLink(value: episode) {
                             EpisodeRow(episode: episode)
                         }
                         .accessibilityIdentifier("episode.row.\(episode.id)")
                     }
                 } header: {
-                    SeasonHeader(season: season, count: episodes.count)
+                    SeasonHeader(season: group.season, count: group.episodes.count)
                 }
             }
 
-            EpisodeListFooter(footer: viewModel.footer, viewport: viewport) {
+            // The footer's task loads the first page too, so it stays in the list while the
+            // spinner below stands in for its own.
+            EpisodeListFooter(
+                footer: viewModel.footer, isFirstPage: viewModel.isLoadingFirstPage, viewport: viewport
+            ) {
                 await viewModel.loadNextPage()
             }
+            .listRowBackground(viewModel.isLoadingFirstPage ? Color.clear : nil)
             .id(viewModel.episodes.last?.id)
         }
         .id(viewModel.listIdentity)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
         .refreshable { await viewModel.refresh() }
+        .onChange(of: viewModel.refreshErrorMessage) { _, message in
+            // The banner appears above the rows, where VoiceOver focus isn't.
+            guard let message else { return }
+            AccessibilityNotification.Announcement(
+                "\(String(localized: .episodeListRefreshErrorTitle)). \(message)"
+            ).post()
+        }
+        .overlay {
+            if viewModel.isLoadingFirstPage {
+                ProgressView()
+                    .controlSize(.large)
+                    .accessibilityLabel(.episodeListLoading)
+            }
+        }
     }
 }
 
@@ -86,23 +105,22 @@ private struct SeasonHeader: View {
                 .textCase(nil)
                 .multilineTextAlignment(.trailing)
         }
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
 private struct EpisodeListFooter: View {
     let footer: EpisodeListViewModel.Footer
+    /// The screen shows its own spinner, so this one only has to keep the page request alive.
+    let isFirstPage: Bool
     let viewport: CGRect
     let loadNextPage: () async -> Void
-    @State private var frame: CGRect = .zero
-
-    private var isNearViewport: Bool {
-        // Allow about two rows of lead time, independent of List's offscreen cell preparation.
-        !frame.isEmpty && !viewport.isEmpty
-            && frame.maxY > viewport.minY && frame.minY < viewport.maxY + 120
-    }
+    @State private var isNearViewport = false
 
     var body: some View {
+        // The transform captures a copy so it doesn't capture the view itself.
+        let viewport = viewport
         Group {
             switch footer {
             case .none:
@@ -110,6 +128,8 @@ private struct EpisodeListFooter: View {
             case .loading(let page):
                 ProgressView()
                     .frame(maxWidth: .infinity)
+                    .opacity(isFirstPage ? 0 : 1)
+                    .accessibilityHidden(isFirstPage)
                     .accessibilityLabel(.episodeListLoadingMore)
                     .task(id: isNearViewport ? page : nil) {
                         guard isNearViewport, !Task.isCancelled else { return }
@@ -136,31 +156,44 @@ private struct EpisodeListFooter: View {
             }
         }
         .padding(.vertical, 12)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        // Reports only when the answer changes, so scrolling doesn't re-render the footer.
+        // Allow about two rows of lead time, independent of List's offscreen cell preparation.
+        .onGeometryChange(for: Bool.self) { proxy in
+            let frame = proxy.frame(in: .global)
+            return !frame.isEmpty && !viewport.isEmpty
+                && frame.maxY > viewport.minY && frame.minY < viewport.maxY + 120
+        } action: { isNearViewport = $0 }
     }
 }
 
 private struct RefreshErrorBanner: View {
     let message: String
+    let retry: () async -> Void
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(.episodeListRefreshErrorTitle)
-                    .font(.subheadline.weight(.semibold))
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(.episodeListRefreshErrorTitle)
+                        .font(.subheadline.weight(.semibold))
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "wifi.exclamationmark")
+                    .foregroundStyle(.orange)
             }
-        } icon: {
-            Image(systemName: "wifi.exclamationmark")
-                .foregroundStyle(.orange)
+            .accessibilityIdentifier("episodeList.refreshError")
+
+            Button(.commonRetry) { Task { await retry() } }
+                .buttonStyle(.bordered)
         }
-        .accessibilityIdentifier("episodeList.refreshError")
     }
 }
 
 private struct LastUpdatedLabel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let date: Date
     let isRefreshing: Bool
 
@@ -176,8 +209,10 @@ private struct LastUpdatedLabel: View {
         }
         .font(.caption)
         .foregroundStyle(.primary.opacity(0.7))
-        // Size to the text so the toolbar doesn't truncate it to "Las…".
-        .fixedSize()
+        // Size to the text so the toolbar doesn't truncate it to "Las…". At accessibility sizes the
+        // text can be wider than the screen, so there it wraps instead.
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+        .multilineTextAlignment(.center)
     }
 }
 
@@ -194,14 +229,16 @@ private struct LastUpdatedLabel: View {
     let date = Date(timeIntervalSince1970: 1_385_942_400)
     List {
         Section {
-            RefreshErrorBanner(message: RepositoryError.offline.userMessage)
+            RefreshErrorBanner(message: RepositoryError.offline.userMessage) {}
         } header: {
             SeasonHeader(season: 1, count: 11)
         }
         Section("Pagination") {
-            EpisodeListFooter(footer: .loading(page: 2), viewport: .zero) {}
-            EpisodeListFooter(footer: .failed(message: RepositoryError.offline.userMessage), viewport: .zero) {}
-            EpisodeListFooter(footer: .endReached(count: 51), viewport: .zero) {}
+            EpisodeListFooter(footer: .loading(page: 2), isFirstPage: false, viewport: .zero) {}
+            EpisodeListFooter(
+                footer: .failed(message: RepositoryError.offline.userMessage), isFirstPage: false, viewport: .zero
+            ) {}
+            EpisodeListFooter(footer: .endReached(count: 51), isFirstPage: false, viewport: .zero) {}
         }
         Section("Refresh status") {
             LastUpdatedLabel(date: date, isRefreshing: false)
