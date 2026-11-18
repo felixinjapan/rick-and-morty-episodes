@@ -67,6 +67,28 @@ enum AppDependencies {
         )
     }
 
+    @MainActor
+    static func makeCharacterScreens(
+        characters: any CharacterRepository, exporter: any CharacterExporting
+    ) -> CharacterScreens {
+        let thumbnails = PortraitLoader(repository: characters)
+        // The detail portrait is 200 points, or 600 pixels on a 3x display.
+        let detailPortraits = PortraitLoader(repository: characters, maxPixelSize: 600)
+        return CharacterScreens(
+            makeCast: { episode in
+                EpisodeCharactersViewModel(
+                    characterIDs: episode.characterIDs, repository: characters, portraitLoader: thumbnails
+                )
+            },
+            makeDetail: { route, resolveCharacter in
+                CharacterDetailViewModel(
+                    character: route.character, portraitLoader: detailPortraits, exporter: exporter,
+                    resolveCharacter: resolveCharacter
+                )
+            }
+        )
+    }
+
     /// Exports go to `Documents/Exports`, which the Files app shows (`UIFileSharingEnabled`,
     /// `LSSupportsOpeningDocumentsInPlace`); the share sheet can hand them to other apps.
     static func makeExporter() -> CharacterExporter {
