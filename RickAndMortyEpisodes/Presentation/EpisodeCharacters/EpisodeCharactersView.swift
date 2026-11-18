@@ -9,6 +9,7 @@ struct EpisodeCharactersView: View {
     let episode: Episode
     let repository: any CharacterRepository
     @State private var loader = EpisodeCharactersLoader()
+    @State private var portraits = EpisodeCharacterPortraits()
     @State private var visibleIDs: Set<Int> = []
     @State private var viewport: CGRect = .zero
 
@@ -16,10 +17,25 @@ struct EpisodeCharactersView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
+                    Text(episode.code)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
                     Text(episode.name)
-                        .font(.title2.bold())
+                        .font(.title.bold())
                         .accessibilityAddTraits(.isHeader)
-                    EpisodeMetadata(episode: episode)
+                    Label {
+                        Text(episode.airedDateLabel)
+                            .monospacedDigit()
+                    } icon: {
+                        Image(systemName: "calendar")
+                            .accessibilityHidden(true)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(.tint.opacity(0.10), in: .rect(cornerRadius: 12))
                 }
                 .padding(.vertical, 8)
             }
@@ -31,8 +47,8 @@ struct EpisodeCharactersView: View {
                     EpisodeCharacterRow(
                         id: id,
                         character: loader.characters[id],
-                        loadsPortrait: visibleIDs.contains(id) && loader.settledIDs.contains(id),
-                        repository: repository,
+                        isUnavailable: loader.unavailableIDs.contains(id),
+                        portraits: portraits,
                         viewport: viewport
                     ) { isVisible in
                         if isVisible {
@@ -57,6 +73,7 @@ struct EpisodeCharactersView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: visibleIDs) { [visibleIDs] in
             await loader.load(visibleIDs: visibleIDs, from: repository)
+            await portraits.load(for: visibleIDs.compactMap { loader.characters[$0] }, from: repository)
         }
     }
 }
@@ -65,8 +82,8 @@ private struct EpisodeCharacterRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let id: Int
     let character: CharacterDetails?
-    let loadsPortrait: Bool
-    let repository: any CharacterRepository
+    let isUnavailable: Bool
+    let portraits: EpisodeCharacterPortraits
     let viewport: CGRect
     let visibilityChanged: (Bool) -> Void
     @ScaledMetric(relativeTo: .body) private var portraitSize = 52
@@ -77,10 +94,21 @@ private struct EpisodeCharacterRow: View {
     }
 
     var body: some View {
-        NavigationLink(value: CharacterRoute(id: id, name: character?.name)) {
-            label
+        Group {
+            if character == nil && !isUnavailable {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: min(portraitSize, 80))
+                    .padding(.vertical, 6)
+                    .accessibilityLabel(.characterDetailLoading)
+                    .accessibilityIdentifier("episodeCharacters.loading.\(id)")
+            } else {
+                NavigationLink(value: CharacterRoute(id: id, name: character?.name)) {
+                    label
+                }
+                .accessibilityIdentifier("character.link.\(id)")
+            }
         }
-        .accessibilityIdentifier("character.link.\(id)")
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .onChange(of: isVisible) { _, visible in visibilityChanged(visible) }
         .onAppear { visibilityChanged(isVisible) }
@@ -95,7 +123,9 @@ private struct EpisodeCharacterRow: View {
         return layout {
             Group {
                 if let character {
-                    CharacterPortrait(character: character, repository: repository, size: size, loadsImage: loadsPortrait)
+                    CharacterPortraitContent(
+                        name: character.name, size: size, phase: portraits.phase(for: character.imageURL)
+                    )
                 } else {
                     Image(systemName: "person.crop.square.fill")
                         .resizable()
