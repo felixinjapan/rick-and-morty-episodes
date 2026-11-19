@@ -41,16 +41,16 @@ final class EpisodeListViewModel {
     private var listGeneration = 0
 
     private let repository: any EpisodeRepository
-    private let staleInterval: TimeInterval
+    private let refreshPolicy: EpisodeRefreshPolicy
     private let now: () -> Date
 
     init(
         repository: any EpisodeRepository,
-        staleInterval: TimeInterval,
+        refreshPolicy: EpisodeRefreshPolicy,
         now: @escaping () -> Date = { .now }
     ) {
         self.repository = repository
-        self.staleInterval = staleInterval
+        self.refreshPolicy = refreshPolicy
         self.now = now
     }
 
@@ -67,6 +67,11 @@ final class EpisodeListViewModel {
         if let pageErrorMessage { return .failed(message: pageErrorMessage) }
         if let nextPage { return .loading(page: nextPage) }
         return .endReached(count: episodes.count)
+    }
+
+    /// True once the catalogue is known to have no episodes, as opposed to still loading or failed.
+    var isCatalogueEmpty: Bool {
+        episodes.isEmpty && footer == .endReached(count: 0)
     }
 
     /// True while the first page is loading and there is nothing to show yet.
@@ -154,8 +159,7 @@ final class EpisodeListViewModel {
     }
 
     private var isStale: Bool {
-        guard let lastRefreshedAt else { return false }
-        return now().timeIntervalSince(lastRefreshedAt) > staleInterval
+        refreshPolicy.isStale(refreshedAt: lastRefreshedAt, now: now())
     }
 
     private func apply(_ snapshot: EpisodeSnapshot) {

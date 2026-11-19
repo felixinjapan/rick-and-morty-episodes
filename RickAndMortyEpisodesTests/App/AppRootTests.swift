@@ -12,9 +12,10 @@ struct AppRootTests {
         AppRoot(
             repositories: .init(
                 episodes: repository,
-                characters: DefaultCharacterRepository.makeTemporary(api: StubAPI())
+                characters: DefaultCharacterRepository.makeTemporary(api: StubAPI()),
+                portraits: DefaultPortraitRepository.makeTemporary(api: StubAPI())
             ),
-            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
+            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)).export,
             freshnessInterval: 3600,
             scheduleBackgroundRefresh: schedule
         )
