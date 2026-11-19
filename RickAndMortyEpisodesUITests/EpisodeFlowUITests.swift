@@ -25,6 +25,15 @@ final class EpisodeFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["episodeList.lastUpdated"].exists)
     }
 
+    func testEmptyCatalogueShowsEmptyState() {
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-resetCache", "-emptyCatalogue"]
+        app.launch()
+
+        XCTAssertTrue(app.descendants(matching: .any)["episodeList.empty"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["episodeList.endOfList"].exists)
+    }
+
     func testRelaunchShowsCachedListImmediately() {
         XCTAssertTrue(app.staticTexts["Pilot"].waitForExistence(timeout: 5))
         scrollToEndOfList()
@@ -55,6 +64,7 @@ final class EpisodeFlowUITests: XCTestCase {
         let name = element(containing: "Rick Sanchez", identifier: "characterDetail.name")
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         XCTAssertTrue(element(containing: "Earth (C-137)").exists)
+        XCTAssertTrue(element(containing: "Alive", identifier: "characterDetail.status").exists)
         XCTAssertTrue(app.images["characterDetail.portrait"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.progressIndicators["characterDetail.portraitLoading"].exists)
         XCTAssertFalse(app.images["characterDetail.portraitUnavailable"].exists)
@@ -65,9 +75,9 @@ final class EpisodeFlowUITests: XCTestCase {
         if !episodeCount.exists { app.swipeUp() }
         XCTAssertTrue(episodeCount.waitForExistence(timeout: 5))
 
+        // The share sheet opens at once; nothing is saved until a destination is picked in it.
         app.buttons["characterDetail.export"].tap()
-        XCTAssertTrue(app.staticTexts["export.confirmation"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["export.share"].exists)
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5), "The share sheet should open for the export")
     }
 
     func testOpenedCharacterStaysAvailableOffline() {
@@ -189,19 +199,9 @@ final class EpisodeFlowUITests: XCTestCase {
         let export = app.buttons["characterDetail.export"]
         XCTAssertTrue(export.waitForExistence(timeout: 5))
         XCTAssertTrue(export.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(export.isHittable)
         export.tap()
-        XCTAssertTrue(app.staticTexts["export.confirmation"].waitForExistence(timeout: 5))
-
-        let share = app.buttons["export.share"]
-        let content = app.scrollViews["export.content"]
-        for _ in 0..<8 {
-            if share.isHittable && content.frame.contains(share.frame) { break }
-            content.swipeUp()
-        }
-        XCTAssertTrue(share.isHittable)
-        XCTAssertTrue(content.frame.contains(share.frame))
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5), "The share sheet should open for the export")
         capture("Export at largest accessibility text size")
-        share.tap()
-        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5), "The share sheet should open for the exported file")
     }
 }

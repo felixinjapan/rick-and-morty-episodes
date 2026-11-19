@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct EpisodeListView: View {
-    /// Owned by AppRoot, which also forwards foreground refreshes to this instance.
     let viewModel: EpisodeListViewModel
     let screens: CharacterScreens
     @State private var viewport: CGRect = .zero
@@ -83,7 +82,6 @@ struct EpisodeListView: View {
             }
         }
         .id(viewModel.listIdentity)
-        .readableListWidth()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
         .refreshable { await viewModel.refresh() }
         .onChange(of: viewModel.refreshErrorMessage) { _, message in
