@@ -8,15 +8,17 @@ struct CharacterRoute: Hashable {
 struct EpisodeCharactersView: View {
     let episode: Episode
     let screens: CharacterScreens
-    @State private var viewModel: EpisodeCharactersViewModel
+    @State private var lazyViewModel: LazyValue<EpisodeCharactersViewModel>
     @State private var visibleIDs: Set<Int> = []
     @State private var viewport: CGRect = .zero
 
     init(episode: Episode, screens: CharacterScreens) {
         self.episode = episode
         self.screens = screens
-        _viewModel = State(initialValue: screens.makeCast(episode))
+        _lazyViewModel = State(initialValue: LazyValue { screens.makeCast(episode) })
     }
+
+    private var viewModel: EpisodeCharactersViewModel { lazyViewModel.value }
 
     var body: some View {
         List {
@@ -79,9 +81,9 @@ struct EpisodeCharactersView: View {
         .navigationTitle(.episodeCharactersTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: CharacterRoute.self) { route in
-            CharacterDetailView(
-                viewModel: screens.makeDetail(route) { try await viewModel.character(id: route.id) }
-            )
+            CharacterDetailView {
+                screens.makeDetail(route) { try await viewModel.character(id: route.id) }
+            }
         }
         .task(id: visibleIDs) { [visibleIDs] in
             await viewModel.loadVisibleCast(visibleIDs: visibleIDs)
@@ -106,21 +108,12 @@ private struct EpisodeCharacterRow: View {
     var body: some View {
         // The transform captures a copy so it doesn't capture the view itself.
         let viewport = viewport
-        Group {
-            if isLoading {
-                label
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(.characterDetailLoading)
-                    .accessibilityIdentifier("episodeCharacters.loading.\(id)")
-                    .transition(.opacity)
-            } else {
-                NavigationLink(value: CharacterRoute(id: id, character: character)) {
-                    label
-                }
-                .accessibilityIdentifier("character.link.\(id)")
-                .transition(.opacity)
-            }
+        // Tappable while loading: the ID is already known, and the detail screen resolves it itself.
+        NavigationLink(value: CharacterRoute(id: id, character: character)) {
+            label
         }
+        .accessibilityIdentifier(isLoading ? "episodeCharacters.loading.\(id)" : "character.link.\(id)")
+        .accessibilityValue(isLoading ? Text(.characterDetailLoading) : Text(verbatim: ""))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character != nil)
         // Reports only when the answer changes, so scrolling doesn't re-render every row.
         .onGeometryChange(for: Bool.self) { proxy in
@@ -162,21 +155,20 @@ private struct EpisodeCharacterRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 if isLoading {
                     textPlaceholder(font: .headline, width: 104)
-                    textPlaceholder(font: .caption, width: 64)
                 } else {
                     Text(character?.name ?? String(localized: .characterTitle(id)))
                         .font(.headline)
-                    Group {
-                        if character != nil {
-                            Text(.characterTitle(id))
-                                .font(.caption.monospacedDigit())
-                        } else {
-                            Text(.episodeCharactersUnavailable)
-                                .font(.subheadline)
-                        }
-                    }
-                    .foregroundStyle(.primary.opacity(0.7))
                 }
+                Group {
+                    if character != nil || isLoading {
+                        Text(.characterTitle(id))
+                            .font(.caption.monospacedDigit())
+                    } else {
+                        Text(.episodeCharactersUnavailable)
+                            .font(.subheadline)
+                    }
+                }
+                .foregroundStyle(.primary.opacity(0.7))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -216,7 +208,7 @@ private struct EpisodeCharacterRow: View {
             EpisodeCharacterRow(id: 3, character: nil, isUnavailable: true, portraits: portraits, viewport: .zero) { _ in }
         }
         .navigationDestination(for: CharacterRoute.self) { route in
-            CharacterDetailView(viewModel: screens.makeDetail(route) { try await cast.character(id: route.id) })
+            CharacterDetailView { screens.makeDetail(route) { try await cast.character(id: route.id) } }
         }
         .task { await portraits.load(for: [PreviewData.character], using: portraitLoader) }
     }
