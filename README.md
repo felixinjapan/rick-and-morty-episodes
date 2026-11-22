@@ -29,10 +29,11 @@ The app asks iOS for a `BGAppRefreshTask` when it goes to the background. The ta
 
 ## Architecture
 
-MVVM with plain folders: `Presentation` (views and view models), `Domain` (entities and protocols), `Data` (API client, repositories, JSON file stores) and `App` (composition root). Views hold only view models; repositories are reached through protocols. There is no use-case layer and no database, because each screen calls one repository method and the data is small. See the [architecture and decision log](docs/architecture.md) for the dependency map, concurrency model and trade-offs.
+MVVM with plain folders: `Presentation` (views, view models and portrait loading), `Domain` (entities, protocols and cache rules), `Data` (API client, repositories, JSON file stores) and `App` (composition root). Views hold only view models; repositories are reached through protocols. There is no use-case layer and no database, because each screen calls one repository method and the data is small. See the [architecture and decision log](docs/architecture.md) for the dependency map, concurrency model and trade-offs.
 
 ## Known limitations
 
 - Offline, the list shows the pages already loaded, and character details and portraits must have been opened before.
+- A refresh fetches only page 1, so an edit or removal on a later page isn't seen while page 1 and the total stay the same. "Last updated" is when page 1 was last fetched.
 - Scheduled background refresh is unit-tested but not verified on a physical device.
 - English only, with a fixed `dd/MM/yyyy` air date format.

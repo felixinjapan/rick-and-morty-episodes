@@ -11,9 +11,10 @@ flowchart TD
     end
     subgraph Presentation
         Views[SwiftUI views] --> VM["@MainActor @Observable<br/>view models"]
+        VM --> Loading["PortraitLoader,<br/>load policies, CastChunkPlanner"]
     end
     subgraph Domain
-        Proto["Entities, RepositoryError,<br/>repository protocols, cache and<br/>load policies, CastChunkPlanner"]
+        Proto["Entities, RepositoryError,<br/>repository protocols,<br/>cache policies"]
     end
     subgraph Data
         Repos["DefaultEpisodeRepository<br/>DefaultCharacterRepository<br/>DefaultPortraitRepository<br/>(actors)"]
@@ -30,9 +31,9 @@ flowchart TD
     Deps -.->|wires| Repos
 ```
 
-Views take only view models. `CharacterScreens` (built in `AppDependencies`) creates the cast and detail view models, so no view holds a repository or the exporter. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the data layer turns them into display-sized images and retries temporary failures once. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
+Views take only view models. `CharacterScreens` creates the cast and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. `AppRoot` doesn't import SwiftUI: the app entry point turns scene phases into `appBecameActive()` and `appEnteredBackground()`. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images and retries temporary failures once. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
 
-Rules that decide when to ask again are small, pure types in `Domain`, so they are tested without a view model or a store: `CharacterCachePolicy` (details expire by age or when the catalogue changes size), `EpisodeRefreshPolicy` (the list is stale after 12 hours), `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay, and how many outcomes to remember) and `CastChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
+Rules that decide when to ask again are small, pure types, so they are tested without a view model or a store. `Domain` holds only the rules about the data, and imports nothing but Foundation: `CharacterCachePolicy` (details expire by age or when the catalogue changes size) and `EpisodeRefreshPolicy` (the list is stale after 12 hours). `DefaultCharacterRepository` gets the catalogue size from `EpisodeCatalogue`, a one-method protocol in `Domain` that `DefaultEpisodeRepository` answers from memory, so the character repository sees only that number and the composition root just passes the episode repository in. Rules that only tune how the screens load sit in `Presentation`, next to the screens that use them: `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay, and how many outcomes to remember), `PortraitFailure` (which failures are retried, and after how long) and `CastChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
 
 `APIError` is translated to `RepositoryError` in the data layer. `Presentation/Shared/ErrorMessages.swift` maps repository errors to user-facing messages. Cancellation stays silent.
 
@@ -49,13 +50,15 @@ Rules that decide when to ask again are small, pure types in `Domain`, so they a
 
 ## Episode refresh
 
-`DefaultEpisodeRepository.refreshFirstPage()` fetches page 1 only. It uses the episode count to decide which cached pages to keep and assumes new episodes are appended.
+`DefaultEpisodeRepository.refreshFirstPage()` fetches page 1 only. It compares page 1's episode IDs and the episode count with the cache to decide which cached pages to keep, and assumes new episodes are appended. Different IDs on page 1 mean the later pages have shifted, so they are dropped even when the count is the same.
 
 ```mermaid
 flowchart TD
     A[Fetch page 1] --> B{Cached list exists?}
     B -- no --> C[Keep page 1 only]
-    B -- yes --> D{Cached total vs new total}
+    B -- yes --> P{Same episode IDs<br/>as cached page 1?}
+    P -- no --> C
+    P -- yes --> D{Cached total vs new total}
     D -- unchanged --> E["Keep every cached page<br/>(page 1 replaced with fresh data)"]
     D -- grew --> F["Keep whole cached pages,<br/>drop a partial last page"]
     D -- shrank --> C
@@ -147,7 +150,7 @@ flowchart TD
 ```
 
 - The UI and the background task share the `DefaultEpisodeRepository` actor. Refresh requests can overlap, and the file store writes snapshots one at a time.
-- **Paging starts near the viewport.** The footer starts a request when it comes within 120 points of the visible list. After each append it measures its new position before another page can start. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced.
+- **Paging starts near the viewport.** The footer starts a request when it comes within 120 points of the visible list. After each append it measures its new position before another page can start. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced. If a page reports fewer episodes than the earlier pages did, some were removed and the loaded pages have shifted, so the repository drops that page and starts again from a fresh page 1 rather than skip an episode. A bigger total keeps the pages, because new episodes are added at the end.
 - **Refresh errors leave the footer alone.** A failed pull-to-refresh or stale check with rows on screen sets a separate message and the cached list stays usable. A cancelled request shows nothing.
 
 ## Background refresh
@@ -171,6 +174,7 @@ Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode page
 ## Known limitations
 
 - Offline, the episode list includes the pages already loaded. Character details and portraits must have been loaded previously.
+- A refresh fetches only page 1, so an edit or removal on a later page isn't seen while page 1 and the total stay the same. "Last updated" is when page 1 was last fetched.
 - Users retry failed requests manually.
 - The app uses English and a fixed `dd/MM/yyyy` date format.
 - Background refresh logic is unit-tested. Scheduled execution on a physical device remains unverified.

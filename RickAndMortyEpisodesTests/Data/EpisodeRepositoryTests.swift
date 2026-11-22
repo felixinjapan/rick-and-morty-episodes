@@ -7,7 +7,10 @@ struct EpisodeRepositoryTests {
     @Test("Refresh makes one request and saves a fresh page 1 with the cached pages after it")
     func refreshKeepsCachedPagesWhenCatalogueIsUnchanged() async throws {
         let api = makeThreePageAPI()
-        await api.setPage(1, .success(.make(ids: 101...120, hasNextPage: true)))
+        let freshFirstPage = (1...20).map {
+            Episode(id: $0, name: "Renamed \($0)", airDate: nil, code: "S01E\($0)", characterIDs: [1])
+        }
+        await api.setPage(1, .success(EpisodePage(episodes: freshFirstPage, hasNextPage: true, totalCount: 45)))
         let previous = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)
         let store = try await FileEpisodeStore.makeTemporary(containing: previous)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
@@ -15,7 +18,7 @@ struct EpisodeRepositoryTests {
         let snapshot = try await repository.refreshFirstPage()
 
         #expect(await api.requestedPages == [1])
-        #expect(snapshot.episodes.map(\.id) == Array(101...120) + Array(21...45))
+        #expect(snapshot.episodes == freshFirstPage + previous.episodes.dropFirst(20))
         #expect(snapshot.nextPage == nil)
         #expect(snapshot.refreshedAt == fixedDate.addingTimeInterval(60))
         #expect(try await store.load() == snapshot)
@@ -37,6 +40,25 @@ struct EpisodeRepositoryTests {
         #expect(snapshot.totalCount == 46)
     }
 
+    @Test("A page 1 with other episodes keeps only the new page 1, even when the total is the same")
+    func refreshWhenFirstPageShifted() async throws {
+        // Episode 5 was removed and episode 46 added, so every page starts one episode later.
+        let shiftedFirstPage = (1...21).filter { $0 != 5 }.map(Episode.make)
+        let api = StubAPI(pages: [
+            1: .success(EpisodePage(episodes: shiftedFirstPage, hasNextPage: true, totalCount: 45)),
+        ])
+        let previous = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)
+        let repository = DefaultEpisodeRepository(
+            api: api, store: try await FileEpisodeStore.makeTemporary(containing: previous)
+        )
+
+        let snapshot = try await repository.refreshFirstPage()
+
+        #expect(snapshot.episodes == shiftedFirstPage)
+        #expect(snapshot.nextPage == 2)
+        #expect(snapshot.totalCount == 45)
+    }
+
     @Test("A smaller catalogue keeps only the new page 1")
     func refreshWhenCatalogueShrank() async throws {
         let api = makeThreePageAPI()
@@ -50,6 +72,73 @@ struct EpisodeRepositoryTests {
 
         #expect(snapshot.episodes.map(\.id) == Array(1...20))
         #expect(snapshot.nextPage == 2)
+    }
+
+    @Test("A smaller catalogue while paging starts again from page 1 instead of skipping an episode")
+    func pagingWhenCatalogueShrank() async throws {
+        let api = makeThreePageAPI()
+        let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
+        var snapshot = try await repository.loadNextPage(after: nil)
+        snapshot = try await repository.loadNextPage(after: snapshot)
+
+        // Episode 25 was removed, so episode 41 moved onto page 2, which is already loaded.
+        let remaining = (1...45).filter { $0 != 25 }.map(Episode.make)
+        for (page, start) in [(1, 0), (2, 20), (3, 40)] {
+            let end = min(start + 20, remaining.count)
+            await api.setPage(page, .success(EpisodePage(
+                episodes: Array(remaining[start..<end]), hasNextPage: end < remaining.count, totalCount: 44
+            )))
+        }
+
+        snapshot = try await repository.loadNextPage(after: snapshot)
+
+        #expect(snapshot.episodes == Array(remaining.prefix(20)))
+        #expect(snapshot.nextPage == 2)
+        #expect(snapshot.totalCount == 44)
+
+        snapshot = try await repository.loadNextPage(after: snapshot)
+        snapshot = try await repository.loadNextPage(after: snapshot)
+
+        #expect(snapshot.episodes == remaining)
+        #expect(snapshot.nextPage == nil)
+        #expect(await api.requestedPages == [1, 2, 3, 1, 2, 3])
+    }
+
+    @Test("A bigger catalogue while paging keeps the loaded pages, because new episodes are added at the end")
+    func pagingWhenCatalogueGrew() async throws {
+        let api = makeThreePageAPI()
+        let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
+        var snapshot = try await repository.loadNextPage(after: nil)
+        snapshot = try await repository.loadNextPage(after: snapshot)
+        await api.setPage(3, .success(.make(ids: 41...46, hasNextPage: false, totalCount: 46)))
+
+        snapshot = try await repository.loadNextPage(after: snapshot)
+
+        #expect(snapshot.episodes.map(\.id) == Array(1...46))
+        #expect(snapshot.totalCount == 46)
+        #expect(await api.requestedPages == [1, 2, 3])
+    }
+
+    @Test("The known episode count is read from the saved list once, then follows the list in memory")
+    func knownEpisodeCount() async throws {
+        #expect(await DefaultEpisodeRepository(api: StubAPI(), store: .makeTemporary()).knownEpisodeCount() == nil)
+
+        let api = makeThreePageAPI()
+        await api.setPage(1, .success(.make(ids: 1...20, hasNextPage: true, totalCount: 46)))
+        let saved = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)
+        let store = try await FileEpisodeStore.makeTemporary(containing: saved)
+        let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
+
+        #expect(await repository.knownEpisodeCount() == 45)
+
+        // Answered from memory: a file changed behind the repository's back isn't read again.
+        try await store.save(EpisodeSnapshot(
+            episodes: [], totalCount: 99, refreshedAt: fixedDate.addingTimeInterval(30)
+        ))
+        #expect(await repository.knownEpisodeCount() == 45)
+
+        _ = try await repository.refreshFirstPage()
+        #expect(await repository.knownEpisodeCount() == 46)
     }
 
     @Test("A page that arrives after a refresh doesn't overwrite the refreshed list", .timeLimit(.minutes(1)))

@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// Shared by the UI and the background refresh task.
-actor DefaultEpisodeRepository: EpisodeRepository {
+actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
     private let api: any RickAndMortyAPI
     private let store: FileEpisodeStore
     private let now: @Sendable () -> Date
@@ -33,6 +33,13 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         return latest
     }
 
+    /// Every save goes through this actor, so once the list is in memory the file isn't read again
+    /// for each character request.
+    func knownEpisodeCount() async -> Int? {
+        if let latest { return latest.totalCount }
+        return await loadCurrentSnapshot()?.totalCount
+    }
+
     func loadNextPage(after current: EpisodeSnapshot?) async throws -> EpisodeSnapshot {
         if let current, current.nextPage == nil { return current }
         let page = current?.nextPage ?? 1
@@ -42,6 +49,11 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         // A refresh replaced the list while this page loaded: drop the page, don't save over it.
         if latest != current, let latest {
             return latest
+        }
+        // Fewer episodes than when the earlier pages loaded: some were removed, so every later
+        // episode moved back and this page would skip one. Start again from a fresh page 1.
+        if let current, loaded.totalCount < current.totalCount {
+            return try await refreshFirstPage()
         }
 
         let snapshot = EpisodeSnapshot(
