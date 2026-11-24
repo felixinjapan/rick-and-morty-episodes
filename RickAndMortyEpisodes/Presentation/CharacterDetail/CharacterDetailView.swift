@@ -22,18 +22,19 @@ struct CharacterDetailView: View {
             .task { await viewModel.load() }
     }
 
-    @ViewBuilder
     private var exportButton: some View {
         let label = Label(.characterDetailExport, systemImage: "square.and.arrow.up")
             .labelStyle(.iconOnly)
-        if let file = viewModel.exportFile {
-            ShareLink(item: file, preview: SharePreview(file.title)) { label }
-                .accessibilityIdentifier("characterDetail.export")
-        } else {
-            Button {} label: { label }
-                .disabled(true)
-                .accessibilityIdentifier("characterDetail.export")
+        // The disabled placeholder keeps the same identifier, so UI tests find the button before the file exists.
+        return Group {
+            if let file = viewModel.exportFile {
+                ShareLink(item: file, preview: SharePreview(file.title)) { label }
+            } else {
+                Button {} label: { label }
+                    .disabled(true)
+            }
         }
+        .accessibilityIdentifier("characterDetail.export")
     }
 
     @ViewBuilder
@@ -67,45 +68,52 @@ private struct CharacterDetailContent: View {
 
     var body: some View {
         List {
-            Section {
-                VStack(spacing: 16) {
-                    CharacterPortraitContent(name: character.name, size: 200, phase: portraitPhase)
-                    Text(character.name)
-                        .font(.title2.bold())
-                        .multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("characterDetail.name")
-                    HStack(spacing: 6) {
-                        // Only the dot carries the color: system green and red are too light to
-                        // read as 15 pt text on white, and the label already names the status.
-                        Image(systemName: "circle.fill")
-                            .font(.caption2)
-                            .imageScale(.small)
-                            .foregroundStyle(character.status.color)
-                            .accessibilityHidden(true)
-                        Text(character.status.title)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("characterDetail.status")
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .listRowBackground(Color.clear)
-            }
+            profileSection
+            detailsSection
+        }
+    }
 
-            Section(.characterDetailDetails) {
-                LabeledContent(String(localized: .characterDetailSpecies)) {
-                    Text(character.species).foregroundStyle(.primary)
+    private var profileSection: some View {
+        Section {
+            VStack(spacing: 16) {
+                CharacterPortraitContent(name: character.name, size: 200, phase: portraitPhase)
+                Text(character.name)
+                    .font(.title2.bold())
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("characterDetail.name")
+                HStack(spacing: 6) {
+                    // Only the dot carries the color: system green and red are too light to
+                    // read as 15 pt text on white, and the label already names the status.
+                    Image(systemName: "circle.fill")
+                        .font(.caption2)
+                        .imageScale(.small)
+                        .foregroundStyle(character.status.color)
+                        .accessibilityHidden(true)
+                    Text(character.status.title)
                 }
-                LabeledContent(String(localized: .characterDetailOrigin)) {
-                    Text(character.originName).foregroundStyle(.primary)
-                }
-                LabeledContent(String(localized: .characterDetailAppearsIn)) {
-                    Text(.characterDetailEpisodeCount(character.episodeCount)).foregroundStyle(.primary)
-                }
-                .accessibilityIdentifier("characterDetail.episodeCount")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("characterDetail.status")
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private var detailsSection: some View {
+        Section(.characterDetailDetails) {
+            LabeledContent(String(localized: .characterDetailSpecies)) {
+                Text(character.species).foregroundStyle(.primary)
+            }
+            LabeledContent(String(localized: .characterDetailOrigin)) {
+                Text(character.originName).foregroundStyle(.primary)
+            }
+            LabeledContent(String(localized: .characterDetailAppearsIn)) {
+                Text(.characterDetailEpisodeCount(character.episodeCount)).foregroundStyle(.primary)
+            }
+            .accessibilityIdentifier("characterDetail.episodeCount")
         }
     }
 }
