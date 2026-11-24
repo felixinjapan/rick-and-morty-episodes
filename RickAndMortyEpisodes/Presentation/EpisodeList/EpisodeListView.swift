@@ -7,21 +7,7 @@ struct EpisodeListView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let message = viewModel.emptyListErrorMessage {
-                    ContentUnavailableView {
-                        Label(.episodeListLoadErrorTitle, systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(message)
-                    } actions: {
-                        Button(.commonRetry) { Task { await viewModel.retryFailedLoad() } }
-                            .buttonStyle(.bordered)
-                    }
-                    .accessibilityIdentifier("episodeList.loadError")
-                } else {
-                    episodeList
-                }
-            }
+            screenContent
             .navigationTitle(.episodeListTitle)
             .navigationDestination(for: Episode.self) { episode in
                 EpisodeCharactersView(episode: episode, screens: screens)
@@ -36,6 +22,50 @@ struct EpisodeListView: View {
                 }
             }
             .task { await viewModel.start() }
+        }
+    }
+
+    /// A full-screen error when the first load failed and nothing is cached; otherwise the list.
+    @ViewBuilder
+    private var screenContent: some View {
+        if let message = viewModel.emptyListErrorMessage {
+            ContentUnavailableView {
+                Label(.episodeListLoadErrorTitle, systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button(.commonRetry) { Task { await viewModel.retryFailedLoad() } }
+                    .buttonStyle(.bordered)
+            }
+            .accessibilityIdentifier("episodeList.loadError")
+        } else {
+            episodeList
+        }
+    }
+
+    /// The list's last row: the empty state when the catalogue has no episodes, otherwise the
+    /// pagination footer.
+    @ViewBuilder
+    private var emptyStateOrFooter: some View {
+        if viewModel.isCatalogueEmpty {
+            // A row, not an overlay, so the list can still be pulled down to refresh.
+            ContentUnavailableView {
+                Label(.episodeListEmptyTitle, systemImage: "tv.slash")
+            } description: {
+                Text(.episodeListEmptyDescription)
+            }
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("episodeList.empty")
+        } else {
+            // The footer's task loads the first page too, so it stays in the list while the
+            // spinner below stands in for its own.
+            EpisodeListFooter(
+                footer: viewModel.footer, isFirstPage: viewModel.isLoadingFirstPage, viewport: viewport
+            ) {
+                await viewModel.loadNextPage()
+            }
+            .listRowBackground(viewModel.isLoadingFirstPage ? Color.clear : nil)
+            .id(viewModel.episodes.last?.id)
         }
     }
 
@@ -60,26 +90,7 @@ struct EpisodeListView: View {
                 }
             }
 
-            if viewModel.isCatalogueEmpty {
-                // A row, not an overlay, so the list can still be pulled down to refresh.
-                ContentUnavailableView {
-                    Label(.episodeListEmptyTitle, systemImage: "tv.slash")
-                } description: {
-                    Text(.episodeListEmptyDescription)
-                }
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("episodeList.empty")
-            } else {
-                // The footer's task loads the first page too, so it stays in the list while the
-                // spinner below stands in for its own.
-                EpisodeListFooter(
-                    footer: viewModel.footer, isFirstPage: viewModel.isLoadingFirstPage, viewport: viewport
-                ) {
-                    await viewModel.loadNextPage()
-                }
-                .listRowBackground(viewModel.isLoadingFirstPage ? Color.clear : nil)
-                .id(viewModel.episodes.last?.id)
-            }
+            emptyStateOrFooter
         }
         .id(viewModel.listIdentity)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
@@ -138,6 +149,7 @@ private struct EpisodeListFooter: View {
     var body: some View {
         // The transform captures a copy so it doesn't capture the view itself.
         let viewport = viewport
+        let prefetchTrigger = FooterPrefetchTrigger()
         Group {
             switch footer {
             case .none:
@@ -173,12 +185,9 @@ private struct EpisodeListFooter: View {
             }
         }
         .padding(.vertical, 12)
-        // Reports only when the answer changes, so scrolling doesn't re-render the footer.
-        // Allow about two rows of lead time, independent of List's offscreen cell preparation.
+        // Called only when near/not-near changes, so scrolling doesn't re-render the footer on every frame.
         .onGeometryChange(for: Bool.self) { proxy in
-            let frame = proxy.frame(in: .global)
-            return !frame.isEmpty && !viewport.isEmpty
-                && frame.maxY > viewport.minY && frame.minY < viewport.maxY + 120
+            prefetchTrigger.isNear(proxy.frame(in: .global), viewport: viewport)
         } action: { isNearViewport = $0 }
     }
 }
