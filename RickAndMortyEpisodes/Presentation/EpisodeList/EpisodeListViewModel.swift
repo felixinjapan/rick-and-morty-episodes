@@ -63,7 +63,8 @@ final class EpisodeListViewModel {
     }
 
     private var nextPage: Int? {
-        snapshot == nil ? 1 : snapshot?.nextPage
+        guard let snapshot else { return 1 }
+        return snapshot.nextPage
     }
 
     var footer: Footer {
@@ -74,12 +75,11 @@ final class EpisodeListViewModel {
     }
 
     var isCatalogueEmpty: Bool {
-        episodes.isEmpty && footer == .endReached(count: 0)
+        footer == .endReached(count: 0)
     }
 
     var isLoadingFirstPage: Bool {
-        guard episodes.isEmpty, case .loading = footer else { return false }
-        return true
+        if case .loading = footer { episodes.isEmpty } else { false }
     }
 
     // MARK: - Lifecycle
@@ -121,12 +121,11 @@ final class EpisodeListViewModel {
         isLoadingPage = true
         loadFailure = nil
         let generation = listGeneration
-        let current = snapshot
         let repository = self.repository
 
         // Its own task, so scrolling the footer away (which cancels the view's `.task`) doesn't
         // cancel the request. The result belongs to the view model, not the view.
-        let result = await Task { try await repository.loadNextPage(after: current) }.result
+        let result = await Task { try await repository.loadNextPage() }.result
 
         guard generation == listGeneration else { return }
 

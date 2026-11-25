@@ -20,35 +20,54 @@ enum AppDependencies {
         }
         #endif
 
+        let session = URLSession.api(
+            requestTimeout: configuration.requestTimeout,
+            resourceTimeout: configuration.resourceTimeout
+        )
         let api = LiveRickAndMortyAPI(
             baseURL: configuration.apiBaseURL,
-            transport: .urlSession(.api(
-                requestTimeout: configuration.requestTimeout,
-                resourceTimeout: configuration.resourceTimeout
-            ))
+            transport: .urlSession(session)
         )
+
         return makeRepositories(
-            api: api, cacheDirectory: .applicationSupportDirectory, characterMaxAge: configuration.characterMaxAge
+            api: api,
+            cacheDirectory: .applicationSupportDirectory,
+            characterMaxAge: configuration.characterMaxAge
         )
     }
 
     static func makeRepositories(
-        api: any RickAndMortyAPI, cacheDirectory: URL, characterMaxAge: TimeInterval
+        api: any RickAndMortyAPI,
+        cacheDirectory: URL,
+        characterMaxAge: TimeInterval
     ) -> Repositories {
+        let episodesFile = cacheDirectory.appending(
+            path: FileEpisodeStore.defaultFileName
+        )
+        let charactersDirectory = cacheDirectory.appending(
+            path: "characters",
+            directoryHint: .isDirectory
+        )
+        let portraitsDirectory = cacheDirectory.appending(
+            path: "portraits",
+            directoryHint: .isDirectory
+        )
+
         let episodes = DefaultEpisodeRepository(
-            api: api, store: FileEpisodeStore(fileURL: cacheDirectory.appending(path: FileEpisodeStore.defaultFileName))
+            api: api,
+            store: FileEpisodeStore(fileURL: episodesFile)
         )
         return Repositories(
             episodes: episodes,
             characters: DefaultCharacterRepository(
                 api: api,
-                store: FileCharacterStore(directory: cacheDirectory.appending(path: "characters", directoryHint: .isDirectory)),
+                store: FileCharacterStore(directory: charactersDirectory),
                 catalogue: episodes,
                 policy: CharacterCachePolicy(maxAge: characterMaxAge)
             ),
             portraits: DefaultPortraitRepository(
                 api: api,
-                store: PortraitStore(directory: cacheDirectory.appending(path: "portraits", directoryHint: .isDirectory))
+                store: PortraitStore(directory: portraitsDirectory)
             )
         )
     }
