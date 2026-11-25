@@ -13,7 +13,8 @@ final class CharacterDetailViewModel {
     }
 
     private(set) var state: State = .loading
-    private var portrait: (url: URL, phase: CharacterPortraitPhase)?
+    /// Not keyed by URL: once loaded, a presentation's character never changes.
+    private var portrait: CharacterPortraitPhase = .loading
 
     private let logger = Logger(category: "CharacterDetailViewModel")
     private let exportCharacter: ExportCharacter
@@ -36,9 +37,7 @@ final class CharacterDetailViewModel {
     }
 
     var portraitPhase: CharacterPortraitPhase {
-        guard let url = character?.imageURL else { return .failed }
-        guard let portrait, portrait.url == url else { return .loading }
-        return portrait.phase
+        character?.imageURL == nil ? .failed : portrait
     }
 
     func load() async {
@@ -54,14 +53,14 @@ final class CharacterDetailViewModel {
     }
 
     func loadPortrait() async {
-        guard let character, let url = character.imageURL else { return }
-        if case .loaded = portraitPhase { return }
-        portrait = (url, .loading)
+        guard let character, character.imageURL != nil else { return }
+        if case .loaded = portrait { return }
+        portrait = .loading
         // `nil` means the load was cancelled; `.task` starts it again if the screen reappears.
         guard let result = await loadThumbnail(character), !Task.isCancelled else { return }
         switch result {
-        case .image(let image): portrait = (url, .loaded(image))
-        case .unavailable: portrait = (url, .failed)
+        case .image(let image): portrait = .loaded(image)
+        case .unavailable: portrait = .failed
         }
     }
 

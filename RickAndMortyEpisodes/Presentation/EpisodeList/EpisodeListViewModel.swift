@@ -63,7 +63,8 @@ final class EpisodeListViewModel {
     }
 
     private var nextPage: Int? {
-        snapshot == nil ? 1 : snapshot?.nextPage
+        guard let snapshot else { return 1 }
+        return snapshot.nextPage
     }
 
     var footer: Footer {
@@ -74,12 +75,11 @@ final class EpisodeListViewModel {
     }
 
     var isCatalogueEmpty: Bool {
-        episodes.isEmpty && footer == .endReached(count: 0)
+        footer == .endReached(count: 0)
     }
 
     var isLoadingFirstPage: Bool {
-        guard episodes.isEmpty, case .loading = footer else { return false }
-        return true
+        if case .loading = footer { episodes.isEmpty } else { false }
     }
 
     // MARK: - Lifecycle

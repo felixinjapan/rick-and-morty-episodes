@@ -8,20 +8,20 @@ struct EpisodeListView: View {
     var body: some View {
         NavigationStack {
             screenContent
-            .navigationTitle(.episodeListTitle)
-            .navigationDestination(for: Episode.self) { episode in
-                EpisodeCharactersView(episode: episode, screens: screens)
-            }
-            .toolbar {
-                // A status item in the bottom toolbar (as in Mail) instead of a floating label,
-                // so the system bar keeps it legible and it never covers list rows.
-                if let lastRefreshedAt = viewModel.lastRefreshedAt {
-                    ToolbarItem(placement: .status) {
-                        LastUpdatedLabel(date: lastRefreshedAt, isRefreshing: viewModel.isRefreshing)
+                .navigationTitle(.episodeListTitle)
+                .navigationDestination(for: Episode.self) { episode in
+                    EpisodeCharactersView(episode: episode, screens: screens)
+                }
+                .toolbar {
+                    // A status item in the bottom toolbar (as in Mail) instead of a floating label,
+                    // so the system bar keeps it legible and it never covers list rows.
+                    if let lastRefreshedAt = viewModel.lastRefreshedAt {
+                        ToolbarItem(placement: .status) {
+                            LastUpdatedLabel(date: lastRefreshedAt, isRefreshing: viewModel.isRefreshing)
+                        }
                     }
                 }
-            }
-            .task { await viewModel.start() }
+                .task { await viewModel.start() }
         }
     }
 
@@ -123,11 +123,10 @@ private struct SeasonHeader: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout())
         layout {
+            // Takes the spare width, which pushes the count to the trailing edge when side by side.
             Text(season.map { .episodeListSeason($0) } ?? .episodeListOtherEpisodes)
                 .textCase(.uppercase)
-            if !dynamicTypeSize.isAccessibilitySize {
-                Spacer(minLength: 8)
-            }
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(.episodeListSeasonCount(count))
                 .textCase(nil)
                 .multilineTextAlignment(.trailing)

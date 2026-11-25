@@ -57,7 +57,7 @@ struct CharacterDetailView: View {
             }
         case .loaded(let character):
             CharacterDetailContent(character: character, portraitPhase: viewModel.portraitPhase)
-                .task(id: character.imageURL) { await viewModel.loadPortrait() }
+                .task { await viewModel.loadPortrait() }
         }
     }
 }
@@ -104,16 +104,18 @@ private struct CharacterDetailContent: View {
 
     private var detailsSection: some View {
         Section(.characterDetailDetails) {
-            LabeledContent(String(localized: .characterDetailSpecies)) {
-                Text(character.species).foregroundStyle(.primary)
-            }
-            LabeledContent(String(localized: .characterDetailOrigin)) {
-                Text(character.originName).foregroundStyle(.primary)
-            }
-            LabeledContent(String(localized: .characterDetailAppearsIn)) {
-                Text(.characterDetailEpisodeCount(character.episodeCount)).foregroundStyle(.primary)
-            }
-            .accessibilityIdentifier("characterDetail.episodeCount")
+            detailRow(.characterDetailSpecies, value: Text(character.species))
+            detailRow(.characterDetailOrigin, value: Text(character.originName))
+            detailRow(.characterDetailAppearsIn, value: Text(.characterDetailEpisodeCount(character.episodeCount)))
+                .accessibilityIdentifier("characterDetail.episodeCount")
+        }
+    }
+
+    private func detailRow(_ title: LocalizedStringResource, value: Text) -> some View {
+        LabeledContent {
+            value.foregroundStyle(.primary)
+        } label: {
+            Text(title)
         }
     }
 }
