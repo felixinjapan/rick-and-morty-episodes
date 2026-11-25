@@ -8,9 +8,15 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultEpisodeRepository")
     private var latest: EpisodeSnapshot?
-    private var refresh: Task<EpisodeSnapshot, any Error>?
-    /// Callers awaiting `refresh`; the request is cancelled only when all of them are.
-    private(set) var refreshCallers = 0
+
+    private struct Refresh {
+        let token: UUID
+        let task: Task<EpisodeSnapshot, any Error>
+        var callers = 0
+    }
+
+    private var refresh: Refresh?
+    var refreshCallers: Int { refresh?.callers ?? 0 }
 
     init(
         api: any RickAndMortyAPI,
@@ -71,36 +77,39 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
     /// Callers that overlap share one request: pull-to-refresh, the banner's Retry and the background
     /// task can all ask at once, and the actor interleaves them at each `await`.
     func refreshFirstPage() async throws -> EpisodeSnapshot {
-        let task: Task<EpisodeSnapshot, any Error>
-        if let running = refresh {
-            task = running
-        } else {
-            task = Task {
-                defer { refresh = nil; refreshCallers = 0 }
-                return try await fetchFirstPage()
+        if refreshCallers == 0 {
+            let token = UUID()
+            let task = Task {
+                defer {
+                    if refresh?.token == token { refresh = nil }
+                }
+                return try await fetchFirstPage(token: token)
             }
-            refresh = task
+            refresh = Refresh(token: token, task: task)
         }
-        refreshCallers += 1
-        // The request runs in its own task, so one caller leaving doesn't cancel it for the others.
+        guard let request = refresh else { throw CancellationError() }
+        refresh?.callers += 1
         return try await withTaskCancellationHandler {
-            try await task.value
+            try await request.task.value
         } onCancel: {
-            Task { await self.leaveRefresh(task) }
+            Task { await self.leave(request.token) }
         }
     }
 
-    private func leaveRefresh(_ task: Task<EpisodeSnapshot, any Error>) {
-        guard refresh == task else { return }
-        refreshCallers -= 1
-        if refreshCallers == 0 { task.cancel() }
+    private func leave(_ token: UUID) {
+        guard refresh?.token == token else { return }
+        refresh?.callers -= 1
+        if refresh?.callers == 0 {
+            refresh?.task.cancel()
+        }
     }
 
-    private func fetchFirstPage() async throws -> EpisodeSnapshot {
+    private func fetchFirstPage(token: UUID) async throws -> EpisodeSnapshot {
         // Read the saved list first: in a new process (the background task) memory is still empty,
         // and refreshing without it would save a list that has lost its cached pages.
         _ = await loadCurrentSnapshot()
         let firstPage = try await translatingErrors(logger: logger) { try await api.episodes(page: 1) }
+        guard refresh?.token == token else { throw CancellationError() }
         // Saved even if cancelled now: the page is valid and the write is small, so the request
         // isn't wasted. `latest` is read after the request, so a page loaded meanwhile is kept.
         let snapshot = EpisodeSnapshot.refreshed(latest, with: firstPage, at: now())
