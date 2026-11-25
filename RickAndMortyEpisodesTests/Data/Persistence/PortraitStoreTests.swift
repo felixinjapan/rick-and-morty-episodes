@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("Portrait store")
+@Suite("Portrait store", TemporaryTestDirectory())
 struct PortraitStoreTests {
     private let url = URL(string: "https://rickandmortyapi.com/api/character/avatar/1.jpeg")!
 
@@ -31,7 +31,7 @@ struct PortraitStoreTests {
 
     @Test("Works in folders whose names contain spaces, like Application Support")
     func pathWithSpaces() async throws {
-        let directory = URL.temporaryDirectory.appending(path: "Application Support \(UUID().uuidString)")
+        let directory = TemporaryTestDirectory.current.appending(path: "Application Support \(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = PortraitStore(directory: directory.appending(path: "portraits"))
 

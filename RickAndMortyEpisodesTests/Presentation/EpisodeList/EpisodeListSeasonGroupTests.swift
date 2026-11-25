@@ -3,7 +3,7 @@ import Testing
 @testable import RickAndMortyEpisodes
 
 @MainActor
-@Suite("Episode list grouping")
+@Suite("Episode list grouping", TemporaryTestDirectory())
 struct EpisodeListSeasonGroupTests {
     private func makeViewModel(
         api: StubAPI = makeThreePageAPI(), store: FileEpisodeStore = .makeTemporary()

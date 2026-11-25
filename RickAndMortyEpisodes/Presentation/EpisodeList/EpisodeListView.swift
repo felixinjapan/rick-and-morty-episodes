@@ -112,135 +112,6 @@ struct EpisodeListView: View {
     }
 }
 
-private struct SeasonHeader: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let season: Int?
-    let count: Int
-
-    var body: some View {
-        // Stacked at accessibility sizes, where side by side the title breaks mid-word.
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout())
-        layout {
-            // Takes the spare width, which pushes the count to the trailing edge when side by side.
-            Text(season.map { .episodeListSeason($0) } ?? .episodeListOtherEpisodes)
-                .textCase(.uppercase)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(.episodeListSeasonCount(count))
-                .textCase(nil)
-                .multilineTextAlignment(.trailing)
-        }
-        .foregroundStyle(.primary.opacity(0.7))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct EpisodeListFooter: View {
-    let footer: EpisodeListViewModel.Footer
-    /// The screen shows its own spinner, so this one only has to keep the page request alive.
-    let isFirstPage: Bool
-    let viewport: CGRect
-    let loadNextPage: () async -> Void
-    @State private var isNearViewport = false
-
-    var body: some View {
-        // The transform captures a copy so it doesn't capture the view itself.
-        let viewport = viewport
-        let prefetchTrigger = FooterPrefetchTrigger()
-        Group {
-            switch footer {
-            case .none:
-                EmptyView()
-            case .loading(let page):
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .opacity(isFirstPage ? 0 : 1)
-                    .accessibilityHidden(isFirstPage)
-                    .accessibilityLabel(.episodeListLoadingMore)
-                    .task(id: isNearViewport ? page : nil) {
-                        guard isNearViewport, !Task.isCancelled else { return }
-                        await loadNextPage()
-                    }
-            case .failed(let message):
-                VStack(spacing: 8) {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button(.commonRetry) {
-                        Task { await loadNextPage() }
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .frame(maxWidth: .infinity)
-            case .endReached(let count):
-                Text(.episodeListEndOfList(count))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("episodeList.endOfList")
-            }
-        }
-        .padding(.vertical, 12)
-        // Called only when near/not-near changes, so scrolling doesn't re-render the footer on every frame.
-        .onGeometryChange(for: Bool.self) { proxy in
-            prefetchTrigger.isNear(proxy.frame(in: .global), viewport: viewport)
-        } action: { isNearViewport = $0 }
-    }
-}
-
-private struct RefreshErrorBanner: View {
-    let message: String
-    let retry: () async -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(.episodeListRefreshErrorTitle)
-                        .font(.subheadline.weight(.semibold))
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            } icon: {
-                Image(systemName: "wifi.exclamationmark")
-                    .foregroundStyle(.orange)
-            }
-            .accessibilityIdentifier("episodeList.refreshError")
-
-            Button(.commonRetry) { Task { await retry() } }
-                .buttonStyle(.bordered)
-        }
-    }
-}
-
-private struct LastUpdatedLabel: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let date: Date
-    let isRefreshing: Bool
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if isRefreshing {
-                ProgressView().controlSize(.mini)
-                Text(.episodeListUpdating)
-            } else {
-                Text(.episodeListLastUpdated(date.formatted(date: .abbreviated, time: .shortened)))
-                    .accessibilityIdentifier("episodeList.lastUpdated")
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.primary.opacity(0.7))
-        // Size to the text so the toolbar doesn't truncate it to "Las…". At accessibility sizes the
-        // text can be wider than the screen, so there it wraps instead.
-        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
-        .multilineTextAlignment(.center)
-    }
-}
-
 #if DEBUG
 #Preview("Loaded") {
     episodeListPreview()
@@ -281,9 +152,8 @@ private func episodeListPreview(networkUnavailable: Bool = false) -> some View {
     let root = AppRoot(
         repositories: repositories,
         exporter: AppDependencies.makePreviewExporter().export,
-        freshnessInterval: configuration.freshnessInterval,
-        scheduleBackgroundRefresh: {}
+        freshnessInterval: configuration.freshnessInterval
     )
-    return EpisodeListView(viewModel: root.episodeListViewModel, screens: root.characterScreens)
+    return EpisodeListView(viewModel: root.makeEpisodeListViewModel(), screens: root.characterScreens)
 }
 #endif

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("Episode repository")
+@Suite("Episode repository", TemporaryTestDirectory())
 struct EpisodeRepositoryTests {
     @Test("Refresh makes one request and saves a fresh page 1 with the cached pages after it")
     func refreshKeepsCachedPagesWhenCatalogueIsUnchanged() async throws {
@@ -203,10 +203,39 @@ struct EpisodeRepositoryTests {
         let refresh = Task { try await repository.refreshFirstPage() }
         while await api.requestedPages.isEmpty { await Task.yield() }
         refresh.cancel()
+        while await repository.refreshCallers != 0 { await Task.yield() }
         await gate.open()
 
         await #expect(throws: CancellationError.self) { try await refresh.value }
         #expect(try await store.load() == nil)
+    }
+
+    @Test("A new refresh can start before the cancelled request finishes", .timeLimit(.minutes(1)))
+    func replacesCancelledRefresh() async throws {
+        let api = makeThreePageAPI()
+        let oldGate = Gate()
+        let newGate = Gate()
+        await api.holdPage(1, until: oldGate)
+        let store = FileEpisodeStore.makeTemporary()
+        let repository = DefaultEpisodeRepository(api: api, store: store)
+
+        let old = Task { try await repository.refreshFirstPage() }
+        while await api.requestedPages.isEmpty { await Task.yield() }
+        old.cancel()
+        while await repository.refreshCallers != 0 { await Task.yield() }
+
+        await api.holdPage(1, until: newGate)
+        let replacement = Task { try await repository.refreshFirstPage() }
+        while await api.requestedPages.count < 2 { await Task.yield() }
+
+        await oldGate.open()
+        await #expect(throws: CancellationError.self) { try await old.value }
+        #expect(await repository.refreshCallers == 1)
+
+        await newGate.open()
+        let snapshot = try await replacement.value
+        #expect(try await store.load() == snapshot)
+        #expect(await repository.refreshCallers == 0)
     }
 
     @Test("Overlapping refreshes make one request and return the same snapshot", .timeLimit(.minutes(1)))
@@ -243,6 +272,7 @@ struct EpisodeRepositoryTests {
         await gate.open()
 
         let snapshot = try await staying.value
+        _ = try await leaving.value
         #expect(snapshot.episodes.count == 20)
         #expect(try await store.load() == snapshot)
     }
@@ -261,7 +291,7 @@ struct EpisodeRepositoryTests {
 
     @Test("An unreadable cache is treated as no cache")
     func corruptCache() async throws {
-        let fileURL = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        let fileURL = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString).json")
         try Data("not json".utf8).write(to: fileURL)
         let repository = DefaultEpisodeRepository(api: StubAPI(), store: FileEpisodeStore(fileURL: fileURL))
         #expect(await repository.loadCurrentSnapshot() == nil)

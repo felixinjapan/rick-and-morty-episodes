@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("Portrait repository")
+@Suite("Portrait repository", TemporaryTestDirectory())
 struct PortraitRepositoryTests {
     private static let avatar = URL(string: "https://rickandmortyapi.com/api/character/avatar/1.jpeg")!
 

@@ -3,11 +3,11 @@ import Testing
 @testable import RickAndMortyEpisodes
 
 @MainActor
-@Suite("Character detail view model")
+@Suite("Character detail view model", TemporaryTestDirectory())
 struct CharacterDetailViewModelTests {
     @Test("Loads the character, then offers an export file that is written only when asked for")
     func loadAndExport() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let directory = TemporaryTestDirectory.current.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let api = StubAPI(characters: [1: .success(.rick)])
         let repository = DefaultCharacterRepository.makeTemporary(api: api)
@@ -35,7 +35,7 @@ struct CharacterDetailViewModelTests {
         let repository = DefaultCharacterRepository.makeTemporary(api: api)
         let viewModel = CharacterDetailViewModel(
             loadThumbnail: PortraitLoader(repository: DefaultPortraitRepository.makeTemporary(api: api)).loadThumbnail,
-            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)).export
+            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export
         ) {
             try await repository.character(id: 99999)
         }
@@ -52,7 +52,7 @@ struct CharacterDetailViewModelTests {
         let repository = DefaultPortraitRepository.makeTemporary(api: StubAPI(portraits: [url: .success(Data([0]))]))
         let viewModel = CharacterDetailViewModel(
             character: .rick, loadThumbnail: PortraitLoader(repository: repository).loadThumbnail,
-            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)).export
+            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export
         ) {
             Issue.record("Loaded details should never be resolved again")
             throw RepositoryError.notFound
@@ -77,7 +77,7 @@ struct CharacterDetailViewModelTests {
         let repository = DefaultCharacterRepository.makeTemporary(api: api)
         let viewModel = CharacterDetailViewModel(
             loadThumbnail: PortraitLoader(repository: DefaultPortraitRepository.makeTemporary(api: api)).loadThumbnail,
-            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)).export
+            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export
         ) {
             try await repository.character(id: 1)
         }
@@ -98,7 +98,7 @@ struct CharacterDetailViewModelTests {
         )
         let viewModel = CharacterDetailViewModel(
             character: .rick, loadThumbnail: PortraitLoader(repository: repository).loadThumbnail,
-            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)).export
+            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export
         ) {
             throw RepositoryError.notFound
         }

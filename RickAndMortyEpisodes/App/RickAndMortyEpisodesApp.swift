@@ -2,10 +2,9 @@ import SwiftUI
 
 @main
 struct RickAndMortyEpisodesApp: App {
-    @Environment(\.scenePhase) private var scenePhase
-    private let repositories: AppDependencies.Repositories
+    @Environment(\.scenePhase) private var appPhase
+    private let root: AppRoot
     private let scheduleBackgroundRefresh: @Sendable () -> Void
-    @State private var root: AppRoot
 
     init() {
         let configuration = AppConfiguration.production
@@ -13,29 +12,26 @@ struct RickAndMortyEpisodesApp: App {
         let scheduleBackgroundRefresh: @Sendable () -> Void = {
             BackgroundRefresh.schedule(minimumInterval: configuration.freshnessInterval)
         }
-        self.repositories = repositories
-        self.scheduleBackgroundRefresh = scheduleBackgroundRefresh
-        _root = State(initialValue: AppRoot(
+        root = AppRoot(
             repositories: repositories,
             exporter: AppDependencies.makeExporter().export,
-            freshnessInterval: configuration.freshnessInterval,
-            scheduleBackgroundRefresh: scheduleBackgroundRefresh
-        ))
+            freshnessInterval: configuration.freshnessInterval
+        )
+        self.scheduleBackgroundRefresh = scheduleBackgroundRefresh
     }
 
     var body: some Scene {
         WindowGroup {
-            EpisodeListView(viewModel: root.episodeListViewModel, screens: root.characterScreens)
+            EpisodeListWindow(
+                screens: root.characterScreens,
+                makeViewModel: root.makeEpisodeListViewModel
+            )
         }
-        .onChange(of: scenePhase) { _, newPhase in
-            switch newPhase {
-            case .active: Task { await root.appBecameActive() }
-            case .background: root.appEnteredBackground()
-            default: break
-            }
+        .onChange(of: appPhase) { _, newPhase in
+            if newPhase == .background { scheduleBackgroundRefresh() }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.taskIdentifier)) {
-            [episodes = repositories.episodes, scheduleNext = scheduleBackgroundRefresh] in
+            [episodes = root.episodeRepository, scheduleNext = scheduleBackgroundRefresh] in
             await BackgroundRefresh.perform(using: episodes, scheduleNext: scheduleNext)
         }
     }

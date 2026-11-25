@@ -1,47 +1,54 @@
 import Foundation
 
-/// Which portraits are worth requesting, and how many outcomes to remember. It holds no images:
-/// the view layer keeps those, and drops the one for the URL that `remember` returns.
+/// Tracks which portraits need loading and which outcomes the view layer should evict.
 struct PortraitLoadPolicy {
     static let capacity = 128
     static let concurrentLoads = 3
     static let retryDelay: Duration = .seconds(30)
 
-    private enum Remembered {
-        case final
-        case retry(after: ContinuousClock.Instant)
+    private struct Entry {
+        let retryAfter: ContinuousClock.Instant?
+        var request: Int
     }
 
-    private var remembered: [URL: Remembered] = [:]
-    private var order: [URL] = []
+    private var remembered: [URL: Entry] = [:]
+    private var requestCount = 0
 
     func needsLoad(_ url: URL, at now: ContinuousClock.Instant) -> Bool {
-        switch remembered[url] {
-        case nil: true
-        case .final?: false
-        case .retry(let after)?: after <= now
-        }
+        guard let entry = remembered[url] else { return true }
+        return entry.retryAfter.map { $0 <= now } ?? false
     }
 
-    /// Remembers the outcome. Returns the URL whose outcome was dropped to make room, if any, so the
-    /// view layer can drop that image too.
     @discardableResult
-    mutating func remember(_ outcome: PortraitResult, for url: URL, at now: ContinuousClock.Instant) -> URL? {
-        var evicted: URL?
-        if remembered[url] == nil {
-            if order.count == Self.capacity {
-                let oldest = order.removeFirst()
-                remembered[oldest] = nil
-                evicted = oldest
-            }
-            order.append(url)
+    mutating func request(_ url: URL) -> Int {
+        requestCount += 1
+        remembered[url]?.request = requestCount
+        return requestCount
+    }
+
+    /// Returns the least recently requested URL outside the viewport when the cache fills.
+    @discardableResult
+    mutating func remember(
+        _ outcome: PortraitResult, for url: URL, at now: ContinuousClock.Instant,
+        requestedAt: Int? = nil, protecting visible: Set<URL> = []
+    ) -> URL? {
+        let request = requestedAt ?? self.request(url)
+        let retryAfter: ContinuousClock.Instant?
+        if case .unavailable(retryable: true) = outcome {
+            retryAfter = now.advanced(by: Self.retryDelay)
+        } else {
+            retryAfter = nil
         }
-        switch outcome {
-        case .image:
-            remembered[url] = .final
-        case .unavailable(let retryable):
-            remembered[url] = retryable ? .retry(after: now.advanced(by: Self.retryDelay)) : .final
-        }
+        remembered[url] = Entry(retryAfter: retryAfter, request: request)
+
+        guard remembered.count > Self.capacity else { return nil }
+        let evicted = remembered.min { left, right in
+            let leftVisible = visible.contains(left.key)
+            let rightVisible = visible.contains(right.key)
+            if leftVisible != rightVisible { return !leftVisible }
+            return left.value.request < right.value.request
+        }?.key
+        if let evicted { remembered[evicted] = nil }
         return evicted
     }
 }

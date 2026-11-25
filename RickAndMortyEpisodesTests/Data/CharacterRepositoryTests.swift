@@ -15,7 +15,7 @@ let apiToDomainErrors: [(APIError, RepositoryError)] = [
     (.transport(.cannotFindHost), .failed),
 ]
 
-@Suite("Character repository")
+@Suite("Character repository", TemporaryTestDirectory())
 struct CharacterRepositoryTests {
     @Test("Network errors reach callers as domain errors", arguments: apiToDomainErrors)
     func errorTranslation(apiError: APIError, expected: RepositoryError) async {
@@ -185,7 +185,7 @@ struct CharacterRepositoryTests {
 
     @Test("An unreadable saved file is treated as not saved")
     func corruptFile() async throws {
-        let directory = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/characters")
+        let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: directory.appending(path: "1.json"))
         let api = StubAPI(characters: [1: .success(.rick)])

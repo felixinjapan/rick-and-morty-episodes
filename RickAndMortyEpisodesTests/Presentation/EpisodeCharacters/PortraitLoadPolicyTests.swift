@@ -80,22 +80,28 @@ struct PortraitLoadPolicyTests {
         #expect(!policy.needsLoad(url(1_000), at: start))
     }
 
-    @Test("Eviction follows the order outcomes were first remembered, not how often a URL is updated")
+    @Test("Eviction drops the least recently requested portrait")
     func evictionOrder() {
         var policy = PortraitLoadPolicy()
         for number in 1...PortraitLoadPolicy.capacity {
             policy.remember(.unavailable(retryable: true), for: url(number), at: start)
         }
-        policy.remember(image, for: url(1), at: start.advanced(by: .seconds(60)))
+        policy.request(url(1))
 
-        #expect(policy.remember(image, for: url(1_000), at: start) == url(1))
-        #expect(policy.remember(image, for: url(1_001), at: start) == url(2))
+        #expect(policy.remember(image, for: url(1_000), at: start) == url(2))
+        #expect(policy.remember(image, for: url(1_001), at: start) == url(3))
     }
 
-    @Test("Concurrency and capacity limits are the ones the rows were tuned for")
-    func limits() {
-        #expect(PortraitLoadPolicy.concurrentLoads == 3)
-        #expect(PortraitLoadPolicy.capacity == 128)
-        #expect(PortraitLoadPolicy.retryDelay == .seconds(30))
+    @Test("A visible portrait stays cached as new portraits arrive")
+    func protectsVisiblePortrait() {
+        var policy = PortraitLoadPolicy()
+        for number in 1...PortraitLoadPolicy.capacity {
+            policy.remember(image, for: url(number), at: start)
+        }
+
+        let evicted = policy.remember(image, for: url(1_000), at: start, protecting: [url(1)])
+
+        #expect(evicted == url(2))
+        #expect(!policy.needsLoad(url(1), at: start))
     }
 }

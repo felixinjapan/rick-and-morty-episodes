@@ -1,35 +1,25 @@
 import Foundation
 
-/// Navigation stays in the views' `NavigationStack`, because every route is a push from one screen.
-/// The app entry point turns scene phases into the calls below, so the root doesn't depend on SwiftUI.
+/// Owns the shared dependencies and creates a fresh episode list view model for each window.
 @MainActor
 final class AppRoot {
-    let episodeListViewModel: EpisodeListViewModel
+    let episodeRepository: any EpisodeRepository
     let characterScreens: CharacterScreens
-
-    private let scheduleBackgroundRefresh: @MainActor () -> Void
+    private let refreshPolicy: EpisodeRefreshPolicy
 
     init(
         repositories: AppDependencies.Repositories,
         exporter: @escaping ExportCharacter,
-        freshnessInterval: TimeInterval,
-        scheduleBackgroundRefresh: @escaping @MainActor () -> Void
+        freshnessInterval: TimeInterval
     ) {
-        episodeListViewModel = EpisodeListViewModel(
-            repository: repositories.episodes,
-            refreshPolicy: EpisodeRefreshPolicy(staleInterval: freshnessInterval)
-        )
+        episodeRepository = repositories.episodes
+        refreshPolicy = EpisodeRefreshPolicy(staleInterval: freshnessInterval)
         characterScreens = CharacterScreens(
             characters: repositories.characters, portraits: repositories.portraits, exporter: exporter
         )
-        self.scheduleBackgroundRefresh = scheduleBackgroundRefresh
     }
 
-    func appBecameActive() async {
-        await episodeListViewModel.refreshIfNeeded()
-    }
-
-    func appEnteredBackground() {
-        scheduleBackgroundRefresh()
+    func makeEpisodeListViewModel() -> EpisodeListViewModel {
+        EpisodeListViewModel(repository: episodeRepository, refreshPolicy: refreshPolicy)
     }
 }
