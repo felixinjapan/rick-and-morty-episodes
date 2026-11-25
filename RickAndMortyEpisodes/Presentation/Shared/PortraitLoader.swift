@@ -6,11 +6,17 @@ import ImageIO
 struct PortraitLoader {
     private let repository: any PortraitRepository
     private let maxPixelSize: Int
+    private let sleep: @Sendable (Duration) async throws -> Void
 
     /// The default fits the largest cast portrait: 80 points, or 240 pixels on a 3x display.
-    init(repository: any PortraitRepository, maxPixelSize: Int = 240) {
+    init(
+        repository: any PortraitRepository,
+        maxPixelSize: Int = 240,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.repository = repository
         self.maxPixelSize = maxPixelSize
+        self.sleep = sleep
     }
 
     var loadThumbnail: LoadThumbnail {
@@ -23,7 +29,7 @@ struct PortraitLoader {
             return result
         case .transient(let delay):
             do {
-                try await Task.sleep(for: delay)
+                try await sleep(delay)
             } catch {
                 return nil
             }
@@ -45,7 +51,7 @@ struct PortraitLoader {
             let data = try await repository.portrait(for: character)
             try Task.checkCancellation()
             return .finished(
-                Self.thumbnail(from: data, maxPixelSize: maxPixelSize).map(PortraitResult.image)
+                await Self.thumbnail(from: data, maxPixelSize: maxPixelSize).map(PortraitResult.image)
                     ?? .unavailable(retryable: false)
             )
         } catch is CancellationError {
@@ -61,7 +67,8 @@ struct PortraitLoader {
         }
     }
 
-    private static func thumbnail(from data: Data, maxPixelSize: Int) -> CGImage? {
+    @concurrent
+    private static func thumbnail(from data: Data, maxPixelSize: Int) async -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

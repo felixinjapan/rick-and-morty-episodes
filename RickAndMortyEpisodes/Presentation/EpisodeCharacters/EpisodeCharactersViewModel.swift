@@ -35,7 +35,8 @@ final class EpisodeCharactersViewModel {
         guard !Task.isCancelled else { return }
         let nearby = planner.nearbyIDs(for: visibleIDs, padding: 2).subtracting(visibleIDs)
         let portraitIDs = visibleIDs.sorted() + nearby.sorted()
-        await portraits.load(for: portraitIDs.compactMap { characters[$0] }, using: loadThumbnail)
+        let visibleURLs = Set(visibleIDs.compactMap { characters[$0]?.imageURL })
+        await portraits.load(for: portraitIDs.compactMap { characters[$0] }, protecting: visibleURLs, using: loadThumbnail)
         guard !Task.isCancelled else { return }
         await loadCharacters(in: plan.prefetch, visibleIDs: visibleIDs)
     }

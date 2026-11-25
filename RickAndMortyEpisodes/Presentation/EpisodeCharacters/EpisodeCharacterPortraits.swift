@@ -1,13 +1,4 @@
-import CoreGraphics
-import Observation
 import Foundation
-
-/// One slot per portrait URL, so a finished portrait redraws only the rows showing it.
-@MainActor
-@Observable
-final class PortraitSlot {
-    fileprivate(set) var phase: CharacterPortraitPhase = .loading
-}
 
 @MainActor
 final class EpisodeCharacterPortraits {
@@ -19,26 +10,30 @@ final class EpisodeCharacterPortraits {
         return slot(for: url).phase
     }
 
-    func load(for characters: [CharacterDetails], using loadThumbnail: @escaping LoadThumbnail) async {
+    func load(
+        for characters: [CharacterDetails], protecting visible: Set<URL> = [], using loadThumbnail: @escaping LoadThumbnail
+    ) async {
         guard !Task.isCancelled else { return }
         var seen: Set<URL> = []
         let now = ContinuousClock.now
-        var pending = characters.compactMap { character -> (URL, CharacterDetails)? in
+        var pending = characters.compactMap { character -> (URL, CharacterDetails, Int)? in
             guard let url = character.imageURL, seen.insert(url).inserted else { return nil }
-            _ = slot(for: url)
-            return policy.needsLoad(url, at: now) ? (url, character) : nil
+            let request = policy.request(url)
+            return policy.needsLoad(url, at: now) ? (url, character, request) : nil
         }.makeIterator()
 
-        await withTaskGroup(of: (URL, PortraitResult)?.self) { group in
+        await withTaskGroup(of: (URL, PortraitResult, Int)?.self) { group in
             func addNext() {
-                guard let (url, character) = pending.next() else { return }
-                group.addTask { await loadThumbnail(character).map { (url, $0) } }
+                guard let (url, character, request) = pending.next() else { return }
+                group.addTask { await loadThumbnail(character).map { (url, $0, request) } }
             }
             for _ in 0..<PortraitLoadPolicy.concurrentLoads { addNext() }
             for await result in group {
                 guard !Task.isCancelled else { return }
                 addNext()
-                if let (url, outcome) = result { store(outcome, for: url) }
+                if let (url, outcome, request) = result {
+                    store(outcome, for: url, requestedAt: request, protecting: visible)
+                }
             }
         }
     }
@@ -50,10 +45,12 @@ final class EpisodeCharacterPortraits {
         return slot
     }
 
-    private func store(_ outcome: PortraitResult, for url: URL) {
-        // Resets the evicted slot too, so a row still showing it asks for a fresh one on its next update.
-        if let evicted = policy.remember(outcome, for: url, at: .now) {
+    private func store(
+        _ outcome: PortraitResult, for url: URL, requestedAt request: Int, protecting visible: Set<URL>
+    ) {
+        if let evicted = policy.remember(outcome, for: url, at: .now, requestedAt: request, protecting: visible) {
             slots.removeValue(forKey: evicted)?.phase = .loading
+            guard evicted != url else { return }
         }
         let slot = slot(for: url)
         switch outcome {
