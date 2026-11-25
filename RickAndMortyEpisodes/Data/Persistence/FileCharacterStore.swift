@@ -15,7 +15,7 @@ actor FileCharacterStore {
     }
 
     func load(ids: [Int]) -> [Int: Result<StoredCharacter?, any Error>] {
-        Dictionary(uniqueKeysWithValues: ids.map { id in (id, Result { try load(id: id) }) })
+        Dictionary(uniqueKeysWithValues: Set(ids).map { id in (id, Result { try load(id: id) }) })
     }
 
     func save(_ characters: [StoredCharacter]) -> [Int: any Error] {
@@ -23,7 +23,7 @@ actor FileCharacterStore {
         do {
             try CacheFiles.prepareDirectory(directory)
         } catch {
-            return Dictionary(uniqueKeysWithValues: characters.map { ($0.details.id, error) })
+            return Dictionary(uniqueKeysWithValues: Set(characters.map(\.details.id)).map { ($0, error) })
         }
         for character in characters {
             do {
