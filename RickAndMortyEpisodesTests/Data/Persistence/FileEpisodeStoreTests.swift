@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("File episode store")
+@Suite("File episode store", TemporaryTestDirectory())
 struct FileEpisodeStoreTests {
     private func makeStore() -> (FileEpisodeStore, URL) {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let directory = TemporaryTestDirectory.current.appending(path: UUID().uuidString)
         return (FileEpisodeStore(fileURL: directory.appending(path: "cache.json")), directory)
     }
 
@@ -27,7 +27,7 @@ struct FileEpisodeStoreTests {
 
     @Test("Works in folders whose names contain spaces, like Application Support")
     func pathWithSpaces() async throws {
-        let directory = FileManager.default.temporaryDirectory
+        let directory = TemporaryTestDirectory.current
             .appending(path: "Application Support \(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = FileEpisodeStore(fileURL: directory.appending(path: "cache.json"))

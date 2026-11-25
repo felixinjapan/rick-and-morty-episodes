@@ -2,14 +2,14 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("App dependencies")
+@Suite("App dependencies", TemporaryTestDirectory())
 struct AppDependenciesTests {
     @Test("Saved character details are fetched again once an episode refresh finds a bigger catalogue")
     func characterDetailsFollowEpisodeCatalogue() async throws {
         let api = makeThreePageAPI()
         await api.setCharacter(1, .success(.rick))
         let repositories = AppDependencies.makeRepositories(
-            api: api, cacheDirectory: .temporaryDirectory.appending(path: UUID().uuidString), characterMaxAge: 3600
+            api: api, cacheDirectory: TemporaryTestDirectory.current.appending(path: UUID().uuidString), characterMaxAge: 3600
         )
         _ = try await repositories.episodes.loadNextPage()
         _ = try await repositories.characters.character(id: 1)

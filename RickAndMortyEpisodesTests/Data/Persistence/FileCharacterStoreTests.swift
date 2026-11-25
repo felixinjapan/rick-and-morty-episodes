@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("File character store")
+@Suite("File character store", TemporaryTestDirectory())
 struct FileCharacterStoreTests {
     private let saved = StoredCharacter(details: .rick, catalogueCount: 51, savedAt: fixedDate)
 
@@ -37,12 +37,19 @@ struct FileCharacterStoreTests {
         )
 
         let failures = await store.save([saved, other])
-        let loaded = await store.load(ids: [1, 2, 3])
+        let loaded = await store.load(ids: [1, 2, 3, 1])
 
         #expect(failures.isEmpty)
         #expect(try loaded[1]?.get() == saved)
         #expect(try loaded[2]?.get() == other)
         #expect(try loaded[3]?.get() == nil)
+    }
+
+    @Test("Duplicate IDs produce one failure when the directory cannot be created")
+    func duplicateIDsInFailedSave() async throws {
+        let store = try FileCharacterStore.makeUnwritable()
+        let failures = await store.save([saved, saved])
+        #expect(Set(failures.keys) == [saved.details.id])
     }
 
     @Test("A character that was never saved reads as missing")
@@ -52,7 +59,7 @@ struct FileCharacterStoreTests {
 
     @Test("A file from another format version is treated as not saved")
     func otherFormatVersion() async throws {
-        let directory = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/characters")
+        let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(#"{"version":99,"id":1}"#.utf8).write(to: directory.appending(path: "1.json"))
 
@@ -61,7 +68,7 @@ struct FileCharacterStoreTests {
 
     @Test("A file that can't be read is an error, not a missing character")
     func unreadableFile() async throws {
-        let directory = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/characters")
+        let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: directory.appending(path: "1.json"))
 
@@ -70,7 +77,7 @@ struct FileCharacterStoreTests {
 
     @Test("Each character has its own file, so saving one leaves the others alone")
     func oneFilePerCharacter() async throws {
-        let directory = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/characters")
+        let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
         let store = FileCharacterStore(directory: directory)
         let other = StoredCharacter(
             details: CharacterDetails(
@@ -92,7 +99,7 @@ struct FileCharacterStoreTests {
 
     @Test("Works in folders whose names contain spaces, like Application Support")
     func pathWithSpaces() async throws {
-        let directory = URL.temporaryDirectory.appending(path: "Application Support \(UUID().uuidString)")
+        let directory = TemporaryTestDirectory.current.appending(path: "Application Support \(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = FileCharacterStore(directory: directory.appending(path: "characters"))
 

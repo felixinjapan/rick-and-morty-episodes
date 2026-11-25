@@ -3,7 +3,7 @@ import os
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("Background refresh")
+@Suite("Background refresh", TemporaryTestDirectory())
 struct BackgroundRefreshTests {
     @Test("Scheduling uses the supplied interval")
     func schedulesWithInjectedInterval() {

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("Character export")
+@Suite("Character export", TemporaryTestDirectory())
 struct CharacterExporterTests {
     @Test("The export contains exactly the required fields")
     func exportText() {
@@ -31,7 +31,7 @@ struct CharacterExporterTests {
 
     @Test("Exporting writes a readable file")
     func writesFile() throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let directory = TemporaryTestDirectory.current.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let url = try CharacterExporter(directory: directory).export(.rick)
@@ -41,7 +41,7 @@ struct CharacterExporterTests {
 
     @Test("Exporting a character again with changed details replaces the file")
     func reExportReplacesFile() throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let directory = TemporaryTestDirectory.current.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let exporter = CharacterExporter(directory: directory)
         let changed = CharacterDetails(

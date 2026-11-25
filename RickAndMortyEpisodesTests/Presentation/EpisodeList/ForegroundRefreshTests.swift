@@ -49,13 +49,20 @@ struct ForegroundRefreshTests {
         let readGate = Gate()
         let refreshGate = Gate()
         await repository.hold(reads: readGate, refreshes: refreshGate)
-        let first = Task { await viewModel.refreshIfNeeded() }
-        let second = Task { await viewModel.refreshIfNeeded() }
+        let checkFinished = Gate()
+        let first = Task {
+            await viewModel.refreshIfNeeded()
+            await checkFinished.open()
+        }
+        let second = Task {
+            await viewModel.refreshIfNeeded()
+            await checkFinished.open()
+        }
         // Both passed the "is a refresh running?" guard and are waiting on the cache read.
         while await repository.readsWaiting < 2 { await Task.yield() }
         await readGate.open()
         while await repository.refreshCalls == callsAfterLaunch { await Task.yield() }
-        for _ in 0..<50 { await Task.yield() }          // let the second check reach a refresh, if it will
+        await checkFinished.wait()
         let whileFirstRuns = await repository.refreshCalls - callsAfterLaunch
         await refreshGate.open()
         await first.value

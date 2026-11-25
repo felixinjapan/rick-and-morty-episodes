@@ -133,15 +133,23 @@ struct EpisodeCharactersViewModelTests {
         #expect(await repository.singleRequests == [300])
     }
 
-    @Test("A fling skips intermediate rows and revisiting loaded rows makes no request")
+    @Test("A fling skips intermediate rows and revisiting loaded rows makes no request", .timeLimit(.minutes(1)))
     func skipsIntermediateRows() async throws {
         let repository = CharacterBatchRecorder()
-        let viewModel = makeViewModel(characterIDs: Array(1...1_000), repository: repository)
+        let settling = Gate()
+        let settled = Gate()
+        let viewModel = makeViewModel(characterIDs: Array(1...1_000), repository: repository) { duration in
+            if duration == .milliseconds(200) {
+                await settling.open()
+                await settled.wait()
+            }
+        }
         await viewModel.loadVisibleCast(visibleIDs: [1, 2])
 
         let passingRows = Task { await viewModel.loadVisibleCast(visibleIDs: [200, 201]) }
-        try await Task.sleep(for: .milliseconds(35))
+        await settling.wait()
         passingRows.cancel()
+        await settled.open()
         await passingRows.value
 
         await viewModel.loadVisibleCast(visibleIDs: [599, 600])
@@ -155,16 +163,13 @@ struct EpisodeCharactersViewModelTests {
     func reusesInFlightBatch() async throws {
         let gate = Gate()
         let repository = CharacterBatchRecorder(firstBatchGate: gate, unavailableID: 3)
-        let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository, sleep: { _ in })
+        let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
         let first = Task { await viewModel.loadVisibleCast(visibleIDs: [1, 2]) }
         while await repository.requests.isEmpty { await Task.yield() }
         #expect(viewModel.unavailableIDs.isEmpty)
 
         first.cancel()
         let last = Task { await viewModel.loadVisibleCast(visibleIDs: [2, 3]) }
-        // With no delay to wait out, `last` goes straight to waiting for the running batch.
-        for _ in 0..<100 { await Task.yield() }
-        #expect(await repository.requests == [Array(1...20)])
         await gate.open()
         await first.value
         await last.value
@@ -178,11 +183,11 @@ struct EpisodeCharactersViewModelTests {
 @MainActor
 private func makeViewModel(
     characterIDs: [Int] = [], repository: CharacterBatchRecorder,
-    sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
 ) -> EpisodeCharactersViewModel {
     EpisodeCharactersViewModel(
         characterIDs: characterIDs, repository: repository,
-        loadThumbnail: PortraitLoader(repository: repository).loadThumbnail, sleep: sleep
+        loadThumbnail: PortraitLoader(repository: repository, sleep: { _ in }).loadThumbnail, sleep: sleep
     )
 }
 

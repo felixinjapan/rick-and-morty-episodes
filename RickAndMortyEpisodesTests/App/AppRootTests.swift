@@ -3,21 +3,17 @@ import Testing
 @testable import RickAndMortyEpisodes
 
 @MainActor
-@Suite("App root")
+@Suite("App root", TemporaryTestDirectory())
 struct AppRootTests {
-    private func makeRoot(
-        repository: any EpisodeRepository,
-        schedule: @escaping @MainActor () -> Void
-    ) -> AppRoot {
+    private func makeRoot(repository: any EpisodeRepository) -> AppRoot {
         AppRoot(
             repositories: .init(
                 episodes: repository,
                 characters: DefaultCharacterRepository.makeTemporary(api: StubAPI()),
                 portraits: DefaultPortraitRepository.makeTemporary(api: StubAPI())
             ),
-            exporter: CharacterExporter(directory: .temporaryDirectory.appending(path: UUID().uuidString)).export,
-            freshnessInterval: 3600,
-            scheduleBackgroundRefresh: schedule
+            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export,
+            freshnessInterval: 3600
         )
     }
 
@@ -32,42 +28,39 @@ struct AppRootTests {
         return (repository, api)
     }
 
-    @Test("Returning to the app shows a background refresh in the root's existing view model")
+    @Test("Returning to a window shows a background refresh in its existing view model")
     func foregroundUpdatesOwnedViewModel() async throws {
         let initial = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: .now)
         let (repository, api) = try await makeRepository(initial: initial)
-        var schedules = 0
-        let root = makeRoot(repository: repository, schedule: { schedules += 1 })
-        let viewModel = root.episodeListViewModel
+        let root = makeRoot(repository: repository)
+        let viewModel = root.makeEpisodeListViewModel()
         await viewModel.start()
         #expect(viewModel.episodes == initial.episodes)
 
         _ = try await repository.refreshFirstPage()
-        await root.appBecameActive()
+        await viewModel.refreshIfNeeded()
 
-        #expect(root.episodeListViewModel === viewModel)
         #expect(viewModel.episodes.map(\.id) == [2])
-        #expect(schedules == 0)
         // Only the background task's request: returning to the app reads the repository.
         #expect(await api.requestedPages == [1])
     }
 
-    @Test("Entering the background schedules once and doesn't refresh the list")
-    func backgroundSchedulesWithoutRefreshing() async throws {
+    @Test("Windows keep separate episode lists while sharing the repository")
+    func windowsOwnTheirListState() async throws {
         let initial = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: .now)
-        let (repository, api) = try await makeRepository(initial: initial)
-        var schedules = 0
-        let root = makeRoot(repository: repository, schedule: { schedules += 1 })
-        await root.episodeListViewModel.start()
-
-        root.appEnteredBackground()
-
-        #expect(schedules == 1)
-        #expect(root.episodeListViewModel.episodes == initial.episodes)
-        #expect(await api.requestedPages.isEmpty)
+        let (repository, _) = try await makeRepository(initial: initial)
+        let root = makeRoot(repository: repository)
+        let first = root.makeEpisodeListViewModel()
+        let second = root.makeEpisodeListViewModel()
+        await first.start()
+        await second.start()
 
         _ = try await repository.refreshFirstPage()
-        await root.appBecameActive()
-        #expect(root.episodeListViewModel.episodes.map(\.id) == [2])
+        await first.refreshIfNeeded()
+
+        #expect(first.episodes.map(\.id) == [2])
+        #expect(second.episodes.map(\.id) == [1])
+        await second.refreshIfNeeded()
+        #expect(second.episodes.map(\.id) == [2])
     }
 }

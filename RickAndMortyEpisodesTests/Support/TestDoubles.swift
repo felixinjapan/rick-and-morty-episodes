@@ -79,7 +79,7 @@ actor Gate {
 
 extension FileEpisodeStore {
     static func makeTemporary() -> FileEpisodeStore {
-        FileEpisodeStore(fileURL: .temporaryDirectory.appending(path: "\(UUID().uuidString)/\(defaultFileName)"))
+        FileEpisodeStore(fileURL: TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/\(defaultFileName)"))
     }
 
     static func makeTemporary(containing snapshot: EpisodeSnapshot) async throws -> FileEpisodeStore {
@@ -99,7 +99,7 @@ extension FileCharacterStore {
     }
 
     static func makeTemporary() -> FileCharacterStore {
-        FileCharacterStore(directory: .temporaryDirectory.appending(path: "\(UUID().uuidString)/characters"))
+        FileCharacterStore(directory: TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters"))
     }
 
     static func makeUnwritable() throws -> FileCharacterStore {
@@ -109,7 +109,7 @@ extension FileCharacterStore {
 
 extension PortraitStore {
     static func makeTemporary() -> PortraitStore {
-        PortraitStore(directory: .temporaryDirectory.appending(path: "\(UUID().uuidString)/portraits"))
+        PortraitStore(directory: TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/portraits"))
     }
 
     static func makeUnwritable() throws -> PortraitStore {
@@ -118,7 +118,7 @@ extension PortraitStore {
 }
 
 func makeTemporaryBlockingFile() throws -> URL {
-    let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let url = TemporaryTestDirectory.current.appending(path: UUID().uuidString)
     try Data().write(to: url)
     return url
 }

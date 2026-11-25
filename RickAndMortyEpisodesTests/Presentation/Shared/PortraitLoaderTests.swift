@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import RickAndMortyEpisodes
 
-@Suite("Portrait loader")
+@Suite("Portrait loader", TemporaryTestDirectory())
 struct PortraitLoaderTests {
     private static let avatar = CharacterDetails.rick.imageURL!
 
