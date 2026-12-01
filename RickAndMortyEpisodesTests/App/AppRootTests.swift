@@ -18,7 +18,7 @@ struct AppRootTests {
     }
 
     /// The background task and the screens share one repository, as in the app; the task refreshes
-    /// with `refreshFirstPage()`.
+    /// with `refreshList()`.
     private func makeRepository(initial: EpisodeSnapshot) async throws -> (DefaultEpisodeRepository, StubAPI) {
         let store = try await FileEpisodeStore.makeTemporary(containing: initial)
         let api = StubAPI(pages: [1: .success(.make(ids: 2...2, hasNextPage: false, totalCount: 1))])
@@ -37,7 +37,7 @@ struct AppRootTests {
         await viewModel.start()
         #expect(viewModel.episodes == initial.episodes)
 
-        _ = try await repository.refreshFirstPage()
+        _ = try await repository.refreshList()
         await viewModel.refreshIfNeeded()
 
         #expect(viewModel.episodes.map(\.id) == [2])
@@ -55,7 +55,7 @@ struct AppRootTests {
         await first.start()
         await second.start()
 
-        _ = try await repository.refreshFirstPage()
+        _ = try await repository.refreshList()
         await first.refreshIfNeeded()
 
         #expect(first.episodes.map(\.id) == [2])

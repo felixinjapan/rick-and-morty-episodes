@@ -8,6 +8,7 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultEpisodeRepository")
     private var latest: EpisodeSnapshot?
+    private var refreshGeneration = 0
 
     private struct Refresh {
         let token: UUID
@@ -50,24 +51,32 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
         let current = await loadCurrentSnapshot()
         if let current, current.nextPage == nil { return current }
         let page = current?.nextPage ?? 1
+        let generation = refreshGeneration
 
         let loaded = try await translatingErrors(logger: logger) { try await api.episodes(page: page) }
 
         // A refresh replaced the list while this page loaded: drop the page, don't save over it.
-        if latest != current, let latest {
+        if let latest, generation != refreshGeneration || latest != current {
             return latest
         }
         // Fewer episodes than when the earlier pages loaded: some were removed, so every later
         // episode moved back and this page would skip one. Start again from a fresh page 1.
         if let current, loaded.totalCount < current.totalCount {
-            return try await refreshFirstPage()
+            return try await refreshList()
         }
 
+        // Page records are kept only while they describe the whole list, so a list saved without
+        // them (by an earlier version) keeps none and is later refreshed from page 1.
+        let earlierPages = current?.pages ?? []
+        let pages = earlierPages.count == page - 1
+            ? earlierPages + [.init(episodeCount: loaded.episodes.count, revision: loaded.revision)]
+            : []
         let snapshot = EpisodeSnapshot(
             episodes: (current?.episodes ?? []) + loaded.episodes,
             nextPage: loaded.hasNextPage ? page + 1 : nil,
             totalCount: loaded.totalCount,
-            refreshedAt: current?.refreshedAt ?? now()
+            refreshedAt: current?.refreshedAt ?? now(),
+            pages: pages
         )
         latest = snapshot
         await persist(snapshot)
@@ -76,14 +85,14 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
 
     /// Callers that overlap share one request: pull-to-refresh, the banner's Retry and the background
     /// task can all ask at once, and the actor interleaves them at each `await`.
-    func refreshFirstPage() async throws -> EpisodeSnapshot {
+    func refreshList() async throws -> EpisodeSnapshot {
         if refreshCallers == 0 {
             let token = UUID()
             let task = Task {
                 defer {
                     if refresh?.token == token { refresh = nil }
                 }
-                return try await fetchFirstPage(token: token)
+                return try await revalidate(token: token)
             }
             refresh = Refresh(token: token, task: task)
         }
@@ -104,17 +113,94 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
         }
     }
 
-    private func fetchFirstPage(token: UUID) async throws -> EpisodeSnapshot {
-        // Read the saved list first: in a new process (the background task) memory is still empty,
-        // and refreshing without it would save a list that has lost its cached pages.
-        _ = await loadCurrentSnapshot()
-        let firstPage = try await translatingErrors(logger: logger) { try await api.episodes(page: 1) }
+    /// Asks the server about each loaded page, sending the revision it was saved with:
+    /// - Unchanged (304): the saved episodes stay.
+    /// - Changed, with the same total and page size: that page's episodes are replaced.
+    /// - The total or a page size changed: episodes moved between pages, so the list restarts
+    ///   from a fresh page 1.
+    /// Any failure throws before anything is saved, so the saved list and its time stay.
+    private func revalidate(token: UUID) async throws -> EpisodeSnapshot {
+        // Read the saved list first: in a new process (the background task) memory is still empty.
+        let current = await loadCurrentSnapshot()
+        var pages: [EpisodeSnapshot.LoadedPage] = []
+        var episodes: [Episode] = []
+        var lastFreshPage: (number: Int, page: EpisodePage)?
+
+        for (index, saved) in Self.revalidatablePages(of: current).enumerated() {
+            let number = index + 1
+            let fresh = try await translatingErrors(logger: logger) {
+                try await api.episodes(page: number, ifNoneMatch: saved.revision)
+            }
+            guard refresh?.token == token else { throw CancellationError() }
+            guard let current else { break }
+
+            if let fresh {
+                guard fresh.totalCount == current.totalCount, fresh.episodes.count == saved.episodeCount else {
+                    return try await saveFirstPage(number == 1 ? fresh : nil, token: token)
+                }
+                episodes += fresh.episodes
+                pages.append(.init(episodeCount: fresh.episodes.count, revision: fresh.revision))
+                lastFreshPage = (number, fresh)
+            } else {
+                episodes += current.episodes.dropFirst(episodes.count).prefix(saved.episodeCount)
+                pages.append(saved)
+            }
+        }
+
+        guard let current, !pages.isEmpty else { return try await saveFirstPage(nil, token: token) }
+
+        let nextPage: Int? = if pages.count < current.pages.count {
+            // Pages saved without a revision weren't checked, so they load again on scroll.
+            pages.count + 1
+        } else if let lastFreshPage, lastFreshPage.number == pages.count {
+            lastFreshPage.page.hasNextPage ? pages.count + 1 : nil
+        } else {
+            current.nextPage
+        }
+        return try await save(EpisodeSnapshot(
+            episodes: episodes,
+            nextPage: nextPage,
+            totalCount: current.totalCount,
+            refreshedAt: now(),
+            pages: pages
+        ), token: token)
+    }
+
+    /// The saved pages that can be checked with a revision, from page 1 up to the first one
+    /// without. Empty if the page records don't cover the saved list.
+    private static func revalidatablePages(of snapshot: EpisodeSnapshot?) -> [EpisodeSnapshot.LoadedPage] {
+        guard let snapshot, snapshot.pages.map(\.episodeCount).reduce(0, +) == snapshot.episodes.count else {
+            return []
+        }
+        return Array(snapshot.pages.prefix { $0.revision != nil })
+    }
+
+    /// Restarts the list from page 1, fetching it unless `firstPage` already holds it.
+    private func saveFirstPage(_ firstPage: EpisodePage?, token: UUID) async throws -> EpisodeSnapshot {
+        let firstPage = if let firstPage {
+            firstPage
+        } else {
+            try await translatingErrors(logger: logger) { try await api.episodes(page: 1) }
+        }
         guard refresh?.token == token else { throw CancellationError() }
-        // Saved even if cancelled now: the page is valid and the write is small, so the request
-        // isn't wasted. `latest` is read after the request, so a page loaded meanwhile is kept.
-        let snapshot = EpisodeSnapshot.refreshed(latest, with: firstPage, at: now())
+        let hasMore = firstPage.hasNextPage && !firstPage.episodes.isEmpty
+            && firstPage.episodes.count < firstPage.totalCount
+        return try await save(EpisodeSnapshot(
+            episodes: firstPage.episodes,
+            nextPage: hasMore ? 2 : nil,
+            totalCount: firstPage.totalCount,
+            refreshedAt: now(),
+            pages: [.init(episodeCount: firstPage.episodes.count, revision: firstPage.revision)]
+        ), token: token)
+    }
+
+    /// Once every response has arrived, the result is saved even if callers cancel while the write
+    /// is pending.
+    private func save(_ snapshot: EpisodeSnapshot, token: UUID) async throws -> EpisodeSnapshot {
+        refreshGeneration += 1
         latest = snapshot
         await persist(snapshot)
+        guard refresh?.token == token else { throw CancellationError() }
         return snapshot
     }
 

@@ -6,7 +6,11 @@ actor StubAPI: RickAndMortyAPI {
     private var characters: [Int: Result<CharacterDetails, any Error>]
     private let portraits: [URL: Result<Data, any Error>]
     private var pageGates: [Int: Gate] = [:]
+    /// Pages without a revision behave like a source that has none: always returned in full.
+    private var revisions: [Int: String] = [:]
     private(set) var requestedPages: [Int] = []
+    /// The revision sent with each page request, in the order of `requestedPages`.
+    private(set) var sentRevisions: [String?] = []
     private(set) var requestedCharacters: [Int] = []
     private(set) var requestedCharacterBatches: [[Int]] = []
     private(set) var requestedPortraits: [URL] = []
@@ -33,14 +37,29 @@ actor StubAPI: RickAndMortyAPI {
         pageGates[page] = gate
     }
 
+    func setRevision(_ revision: String?, forPage page: Int) {
+        revisions[page] = revision
+    }
+
     func episodes(page: Int) async throws -> EpisodePage {
+        guard let result = try await episodes(page: page, ifNoneMatch: nil) else { throw APIError.invalidResponse }
+        return result
+    }
+
+    func episodes(page: Int, ifNoneMatch revision: String?) async throws -> EpisodePage? {
         requestedPages.append(page)
+        sentRevisions.append(revision)
         if let gate = pageGates[page] {
             await gate.wait()
         }
         try Task.checkCancellation()
         guard let result = pages[page] else { throw APIError.http(statusCode: 404) }
-        return try result.get()
+        let loaded = try result.get()
+        let current = revisions[page]
+        if let revision, revision == current { return nil }
+        return EpisodePage(
+            episodes: loaded.episodes, hasNextPage: loaded.hasNextPage, totalCount: loaded.totalCount, revision: current
+        )
     }
 
     func character(id: Int) async throws -> CharacterDetails {
@@ -192,4 +211,13 @@ func makeThreePageAPI() -> StubAPI {
         2: .success(.make(ids: 21...40, hasNextPage: true)),
         3: .success(.make(ids: 41...45, hasNextPage: false)),
     ])
+}
+
+/// The three-page catalogue with a revision on each page, like the live API's ETags.
+func makeRevisionedThreePageAPI() async -> StubAPI {
+    let api = makeThreePageAPI()
+    for page in 1...3 {
+        await api.setRevision("p\(page)-v1", forPage: page)
+    }
+    return api
 }

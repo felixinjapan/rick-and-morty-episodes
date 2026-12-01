@@ -153,7 +153,7 @@ final class EpisodeListViewModel {
         defer { activeRefreshCount -= 1 }
 
         do {
-            let snapshot = try await repository.refreshFirstPage()
+            let snapshot = try await repository.refreshList()
             apply(snapshot)
         } catch is CancellationError {
             // The gesture or view went away; nothing to report.

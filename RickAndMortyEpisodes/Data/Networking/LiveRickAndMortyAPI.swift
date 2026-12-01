@@ -13,14 +13,29 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
     }
 
     func episodes(page: Int) async throws -> EpisodePage {
+        guard let page = try await episodes(page: page, ifNoneMatch: nil) else { throw APIError.invalidResponse }
+        return page
+    }
+
+    func episodes(page: Int, ifNoneMatch revision: String?) async throws -> EpisodePage? {
         var components = URLComponents(
             url: baseURL.appending(path: "episode"),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = [URLQueryItem(name: "page", value: String(page))]
         guard let url = components?.url else { throw APIError.invalidResponse }
-        let dto: EpisodePageDTO = try await get(url)
-        return dto.toDomain()
+
+        var request = URLRequest(url: url)
+        // The API marks pages cacheable for 90 days, so the default policy can answer from the
+        // local HTTP cache without asking the server. The app saves pages and their ETags itself.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if let revision {
+            request.setValue(revision, forHTTPHeaderField: "If-None-Match")
+        }
+        let (data, response) = try await send(request, accepting: "application/json", allowingNotModified: revision != nil)
+        if response.statusCode == 304 { return nil }
+        let dto: EpisodePageDTO = try decode(data, from: url)
+        return dto.toDomain(revision: response.value(forHTTPHeaderField: "ETag"))
     }
 
     func character(id: Int) async throws -> CharacterDetails {
@@ -37,7 +52,7 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
     }
 
     func portrait(from url: URL) async throws -> Data {
-        let data = try await send(url, accepting: "image/*")
+        let (data, _) = try await send(URLRequest(url: url), accepting: "image/*")
         guard ImageValidation.isImage(data) else {
             Self.logger.error("The portrait from \(url, privacy: .public) is not an image")
             throw APIError.decoding
@@ -46,8 +61,11 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
     }
 
     private func get<Response: Decodable>(_ url: URL) async throws -> Response {
-        let data = try await send(url, accepting: "application/json")
+        let (data, _) = try await send(URLRequest(url: url), accepting: "application/json")
+        return try decode(data, from: url)
+    }
 
+    private func decode<Response: Decodable>(_ data: Data, from url: URL) throws -> Response {
         do {
             return try JSONDecoder().decode(Response.self, from: data)
         } catch {
@@ -61,8 +79,11 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         }
     }
 
-    private func send(_ url: URL, accepting contentType: String) async throws -> Data {
-        var request = URLRequest(url: url)
+    /// A 304 counts as success only when the request asked for one with `If-None-Match`.
+    private func send(
+        _ request: URLRequest, accepting contentType: String, allowingNotModified: Bool = false
+    ) async throws -> (Data, HTTPURLResponse) {
+        var request = request
         request.setValue(contentType, forHTTPHeaderField: "Accept")
         let data: Data
         let response: URLResponse
@@ -75,9 +96,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         }
 
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        if http.statusCode == 304, allowingNotModified { return (data, http) }
         guard (200..<300).contains(http.statusCode) else {
             throw APIError.http(statusCode: http.statusCode)
         }
-        return data
+        return (data, http)
     }
 }

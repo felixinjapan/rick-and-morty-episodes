@@ -25,6 +25,34 @@ struct FileEpisodeStoreTests {
         #expect(try await store.load() == nil)
     }
 
+    @Test("Page revisions are saved and read back")
+    func pageRevisionsRoundTrip() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let snapshot = EpisodeSnapshot(
+            episodes: (1...25).map(Episode.make), nextPage: 3, totalCount: 45, refreshedAt: fixedDate,
+            pages: [.init(episodeCount: 20, revision: #"W/"6def-abc""#), .init(episodeCount: 5, revision: nil)]
+        )
+
+        try await store.save(snapshot)
+
+        #expect(try await store.load() == snapshot)
+    }
+
+    @Test("A version 2 file saved before page revisions were kept still loads, without page records")
+    func fileWithoutPageRecords() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let json = #"{"version":2,"episodes":[{"id":1,"name":"Pilot","code":"S01E01","characterIDs":[1]}],"nextPage":2,"totalCount":51,"refreshedAt":0}"#
+        try Data(json.utf8).write(to: directory.appending(path: "cache.json"))
+
+        let loaded = try #require(try await store.load())
+
+        #expect(loaded.episodes.map(\.id) == [1])
+        #expect(loaded.pages.isEmpty)
+    }
+
     @Test("Works in folders whose names contain spaces, like Application Support")
     func pathWithSpaces() async throws {
         let directory = TemporaryTestDirectory.current

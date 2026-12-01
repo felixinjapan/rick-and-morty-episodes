@@ -21,7 +21,9 @@ struct BackgroundRefreshTests {
         let api = makeThreePageAPI()
         let gate = Gate()
         await api.holdPage(1, until: gate)
-        let store = FileEpisodeStore.makeTemporary()
+        let store = try await FileEpisodeStore.makeTemporary(containing: EpisodeSnapshot(
+            episodes: (1...40).map(Episode.make), nextPage: 3, totalCount: 45, refreshedAt: fixedDate
+        ))
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
         let scheduleCount = OSAllocatedUnfairLock(initialState: 0)
 
@@ -34,7 +36,9 @@ struct BackgroundRefreshTests {
         #expect(scheduleCount.withLock { $0 } == 1)
         await gate.open()
         await run.value
-        #expect(try await store.load()?.episodes.count == 20)
+        let saved = try await store.load()
+        #expect(saved?.episodes.map(\.id) == Array(1...20))
+        #expect(saved?.nextPage == 2)
     }
 
     @Test("Still schedules the next run when the refresh fails")

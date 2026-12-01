@@ -41,7 +41,7 @@ Rules that decide when to ask again are small, pure types, so they are tested wi
 
 | Decision | Rationale and trade-off |
 |---|---|
-| Refresh only the first episode page | One request fits the background refresh budget. Cache reuse relies on new episodes being appended. Later pages load as the user scrolls. |
+| Revalidate loaded pages with their ETags | An unchanged page costs a 304 with no body, so a refresh keeps the saved list for a few small requests, which fits the background refresh budget. Revisions are saved with the list, so they match the data on disk and survive a relaunch. |
 | Persist episodes as a JSON snapshot and character details as individual JSON files | The episode list is small and read as a whole. Per-character files let the app save a character without rewriting the rest of the cache. Actors serialize access to the stores. |
 | Load character details in chunks: 20, then 80, then 80 at a time | The first request is small so the first screen fills quickly, and the next 80 follow at once. Later chunks start when a visible row is 80% through the loaded chunk. A request holds at most 80 IDs, so the URL and response stay small for any cast, and a short cast needs one or two requests. A jump loads the chunk around its destination, not the chunks in between. Later viewports wait 200 ms so a fling can skip rows. Portraits stay lazy: only rows near the viewport start a download. |
 | Schedule background refresh and check freshness in the foreground | iOS decides whether the background task runs. Checking freshness on launch and return gives the app another chance to refresh while cached episodes stay visible. |
@@ -51,23 +51,21 @@ Rules that decide when to ask again are small, pure types, so they are tested wi
 
 ## Episode refresh
 
-`DefaultEpisodeRepository.refreshFirstPage()` fetches page 1 only. It compares page 1's episode IDs and the episode count with the cache to decide which cached pages to keep, and assumes new episodes are appended. Different IDs on page 1 mean the later pages have shifted, so they are dropped even when the count is the same.
+Pull-to-refresh, foreground freshness checks, and the background task all call `refreshList()`. The snapshot records each loaded page's episode count and revision (the HTTP `ETag`), and `LiveRickAndMortyAPI` sends the revision in `If-None-Match` with `.reloadIgnoringLocalCacheData`, so the server, not the local HTTP cache, answers.
 
 ```mermaid
 flowchart TD
-    A[Fetch page 1] --> B{Cached list exists?}
-    B -- no --> C[Keep page 1 only]
-    B -- yes --> P{Same episode IDs<br/>as cached page 1?}
-    P -- no --> C
-    P -- yes --> D{Cached total vs new total}
-    D -- unchanged --> E["Keep every cached page<br/>(page 1 replaced with fresh data)"]
-    D -- grew --> F["Keep whole cached pages,<br/>drop a partial last page"]
-    D -- shrank --> C
-    E --> G[Save snapshot, stamp refreshedAt]
-    F --> G
-    C --> G
-    F -. new pages .-> H[Load on scroll]
+    A[For each loaded page with a revision] --> B{Response}
+    B -- 304 --> C[Keep its saved episodes]
+    B -- 200, same total and page size --> D[Replace that page]
+    B -- 200, other total or size --> E[Restart from a fresh page 1]
+    B -- error --> F[Throw, save nothing]
+    C --> A
+    D --> A
+    A -- all checked --> G[Save, stamp refreshedAt]
 ```
+
+A list without page records, saved by an earlier version, is refreshed from page 1 and records pages from then on. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll.
 
 ## Viewing a character
 
@@ -156,7 +154,7 @@ flowchart TD
 
 ## Background refresh
 
-When the app enters the background, it requests a `BGAppRefreshTask` with an earliest start 12 hours later. The task refreshes the first episode page. On launch and return, the app shows cached episodes immediately and refreshes data older than 12 hours while the list remains visible.
+When the app enters the background, it requests a `BGAppRefreshTask` with an earliest start 12 hours later. The task refreshes the saved episode list. On launch and return, the app shows cached episodes immediately and refreshes data older than 12 hours while the list remains visible.
 
 To simulate the task on a device, background the app, pause it in the debugger, and run this command in LLDB.
 
@@ -175,7 +173,7 @@ Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode page
 ## Known limitations
 
 - Offline, the episode list includes the pages already loaded. Character details and portraits must have been loaded previously.
-- A refresh fetches only page 1, so an edit or removal on a later page isn't seen while page 1 and the total stay the same. "Last updated" is when page 1 was last fetched.
+- A refresh makes one request per loaded page. That is at most three for today's catalogue, but grows with a much longer one.
 - Users retry failed requests manually.
 - The app uses English and a fixed `dd/MM/yyyy` date format.
 - Background refresh logic is unit-tested. Scheduled execution on a physical device remains unverified.

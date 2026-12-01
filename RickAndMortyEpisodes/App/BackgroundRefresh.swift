@@ -32,7 +32,7 @@ enum BackgroundRefresh {
         // Schedule the next run first, so one failure doesn't stop future refreshes.
         scheduleNext()
         do {
-            let snapshot = try await repository.refreshFirstPage()
+            let snapshot = try await repository.refreshList()
             logger.info("Background refresh fetched \(snapshot.episodes.count) episodes")
         } catch is CancellationError {
             logger.info("Background refresh cancelled")
