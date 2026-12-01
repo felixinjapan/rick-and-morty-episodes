@@ -126,6 +126,23 @@ struct LiveAPITests {
         #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
     }
 
+    @Test("Character requests skip the local HTTP cache, so expired details are fetched from the server")
+    func characterRequestsSkipHTTPCache() async throws {
+        let body = try #require(try RecordedResponses.characters(ids: [1, 2]))
+        let policies = OSAllocatedUnfairLock(initialState: [URLRequest.CachePolicy]())
+        let api = makeAPI(body: body) { request in
+            policies.withLock { $0.append(request.cachePolicy) }
+        }
+        let single = makeAPI(body: try #require(try RecordedResponses.characters(ids: [1]))) { request in
+            policies.withLock { $0.append(request.cachePolicy) }
+        }
+
+        _ = try await api.characters(ids: [1, 2])
+        _ = try await single.character(id: 1)
+
+        #expect(policies.withLock { $0 } == [.reloadIgnoringLocalCacheData, .reloadIgnoringLocalCacheData])
+    }
+
     @Test("A 304 that wasn't asked for is an HTTP error")
     func unexpectedNotModified() async {
         await #expect(throws: APIError.http(statusCode: 304)) {

@@ -41,6 +41,13 @@ final class EpisodeCharactersViewModel {
         await loadCharacters(in: plan.prefetch, visibleIDs: visibleIDs)
     }
 
+    /// Whether any of these rows failed to load. The view then offers Retry, which calls
+    /// `loadVisibleCast(visibleIDs:)` again: it requests visible failed rows, so recovery doesn't
+    /// depend on scrolling.
+    func hasFailedRows(among visibleIDs: Set<Int>) -> Bool {
+        !unavailableIDs.isDisjoint(with: visibleIDs)
+    }
+
     func character(id: Int) async throws -> CharacterDetails {
         if let character = characters[id] { return character }
         await waitForInFlightBatch()

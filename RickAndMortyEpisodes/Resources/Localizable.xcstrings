@@ -277,6 +277,18 @@
         }
       }
     },
+    "episodeCharacters.failedRows" : {
+      "comment" : "Bar at the bottom of an episode's character list when some visible rows couldn't load; next to a Retry button",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some characters couldn't load."
+          }
+        }
+      }
+    },
     "episodeList.empty.description" : {
       "comment" : "Shown under the title when the catalogue has no episodes",
       "extractionState" : "manual",

@@ -60,8 +60,13 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return data
     }
 
+    /// Character details. The app saves them itself and decides when they expire
+    /// (`CharacterCachePolicy`), so a request it makes must reach the server: the API marks
+    /// responses cacheable for 90 days, which would let the local HTTP cache answer instead.
     private func get<Response: Decodable>(_ url: URL) async throws -> Response {
-        let (data, _) = try await send(URLRequest(url: url), accepting: "application/json")
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, _) = try await send(request, accepting: "application/json")
         return try decode(data, from: url)
     }
 

@@ -178,6 +178,23 @@ struct EpisodeCharactersViewModelTests {
         #expect(Set(viewModel.characters.keys) == Set(1...100).subtracting([3]))
         #expect(viewModel.unavailableIDs == [3])
     }
+
+    @Test("Loading the same visible rows again, as Retry does, recovers rows that failed")
+    func retryRecoversFailedVisibleRows() async throws {
+        let repository = CharacterBatchRecorder(unavailableID: 2)
+        let viewModel = makeViewModel(characterIDs: [1, 2, 3], repository: repository)
+
+        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
+        #expect(viewModel.hasFailedRows(among: [1, 2, 3]))
+        #expect(!viewModel.hasFailedRows(among: [1, 3]))
+
+        await repository.setUnavailableID(nil)
+        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
+
+        #expect(await repository.requests == [[1, 2, 3], [2]])
+        #expect(viewModel.characters[2]?.name == "Character 2")
+        #expect(!viewModel.hasFailedRows(among: [1, 2, 3]))
+    }
 }
 
 @MainActor
@@ -197,7 +214,7 @@ private actor CharacterBatchRecorder: CharacterRepository, PortraitRepository {
     private(set) var singleRequests: [Int] = []
     let firstBatchGate: Gate?
     let secondBatchGate: Gate?
-    let unavailableID: Int?
+    private(set) var unavailableID: Int?
     let portraitURL: URL?
     let firstPortraitError: RepositoryError?
 
@@ -210,6 +227,10 @@ private actor CharacterBatchRecorder: CharacterRepository, PortraitRepository {
         self.unavailableID = unavailableID
         self.portraitURL = portraitURL
         self.firstPortraitError = firstPortraitError
+    }
+
+    func setUnavailableID(_ id: Int?) {
+        unavailableID = id
     }
 
     func characters(ids: [Int]) async -> [Int: CharacterDetails] {

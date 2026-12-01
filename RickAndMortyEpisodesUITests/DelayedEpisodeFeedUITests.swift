@@ -47,6 +47,20 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Endless Character 9004"].waitForExistence(timeout: 5))
     }
 
+    func testRetryRecoversFailedRowsWithoutScrolling() {
+        let app = launchEdgeCases(episodeID: 4)
+        let row = app.buttons["character.link.9004"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Couldn't load. Tap to try again"))
+
+        let retry = app.buttons["episodeCharacters.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        retry.tap()
+
+        XCTAssertTrue(app.staticTexts["Endless Character 9004"].waitForExistence(timeout: 5))
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+    }
+
     private func launchEdgeCases(episodeID: Int) -> XCUIApplication {
         let app = launch(opening: episodeID, arguments: ["-characterEdgeCases"])
         XCTAssertTrue(app.navigationBars["Characters"].waitForExistence(timeout: 5))
