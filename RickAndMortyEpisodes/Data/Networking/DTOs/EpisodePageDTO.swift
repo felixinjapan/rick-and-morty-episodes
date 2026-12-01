@@ -12,11 +12,12 @@ struct EpisodePageDTO: Decodable, Sendable {
 }
 
 extension EpisodePageDTO {
-    func toDomain() -> EpisodePage {
+    func toDomain(revision: String? = nil) -> EpisodePage {
         EpisodePage(
             episodes: results.map { $0.toDomain() },
             hasNextPage: info.next != nil,
-            totalCount: info.count
+            totalCount: info.count,
+            revision: revision
         )
     }
 }

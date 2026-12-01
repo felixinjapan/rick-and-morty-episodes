@@ -8,11 +8,12 @@ struct LiveAPITests {
     private func makeAPI(
         status: Int = 200,
         body: Data = Data(),
+        headers: [String: String]? = nil,
         onRequest: @escaping @Sendable (URLRequest) -> Void = { _ in }
     ) -> LiveRickAndMortyAPI {
         LiveRickAndMortyAPI(baseURL: AppConfiguration.production.apiBaseURL, transport: HTTPTransport { request in
             onRequest(request)
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!
             return (body, response)
         })
     }
@@ -98,6 +99,41 @@ struct LiveAPITests {
         }
         _ = try await api.episodes(page: 2)
         #expect(recordedURLs.withLock { $0.first??.absoluteString } == "https://rickandmortyapi.com/api/episode?page=2")
+    }
+
+    @Test("An episode page carries its ETag as the revision")
+    func episodePageRevision() async throws {
+        let api = makeAPI(body: try RecordedResponses.data(named: "episodes-page-1"), headers: ["ETag": #"W/"6def-abc""#])
+
+        let page = try #require(try await api.episodes(page: 1, ifNoneMatch: nil))
+
+        #expect(page.revision == #"W/"6def-abc""#)
+        #expect(page.episodes.count == 20)
+    }
+
+    @Test("Episode requests skip the local HTTP cache and send the saved revision")
+    func conditionalEpisodeRequest() async throws {
+        let requests = OSAllocatedUnfairLock(initialState: [URLRequest]())
+        let api = makeAPI(status: 304) { request in
+            requests.withLock { $0.append(request) }
+        }
+
+        let page = try await api.episodes(page: 2, ifNoneMatch: #"W/"6def-abc""#)
+
+        #expect(page == nil)
+        let request = try #require(requests.withLock { $0.first })
+        #expect(request.value(forHTTPHeaderField: "If-None-Match") == #"W/"6def-abc""#)
+        #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
+    }
+
+    @Test("A 304 that wasn't asked for is an HTTP error")
+    func unexpectedNotModified() async {
+        await #expect(throws: APIError.http(statusCode: 304)) {
+            try await makeAPI(status: 304).episodes(page: 1)
+        }
+        await #expect(throws: APIError.http(statusCode: 304)) {
+            try await makeAPI(status: 304).character(id: 1)
+        }
     }
 
     @Test("A portrait is downloaded from the URL it is given, as an image")

@@ -27,7 +27,8 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.episodes.count == 20)
         #expect(viewModel.footer == .loading(page: 2))
         #expect(try await store.load() == EpisodeSnapshot(
-            episodes: viewModel.episodes, nextPage: 2, totalCount: 45, refreshedAt: fixedDate
+            episodes: viewModel.episodes, nextPage: 2, totalCount: 45, refreshedAt: fixedDate,
+            pages: [.init(episodeCount: 20, revision: nil)]
         ))
         #expect(viewModel.lastRefreshedAt == fixedDate)
 
@@ -36,7 +37,8 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.episodes.map(\.id) == Array(1...45))
         #expect(viewModel.footer == .endReached(count: 45))
         #expect(try await store.load() == EpisodeSnapshot(
-            episodes: viewModel.episodes, nextPage: nil, totalCount: 45, refreshedAt: fixedDate
+            episodes: viewModel.episodes, nextPage: nil, totalCount: 45, refreshedAt: fixedDate,
+            pages: [20, 20, 5].map { .init(episodeCount: $0, revision: nil) }
         ))
     }
 
@@ -180,7 +182,7 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [2])
     }
 
-    @Test("Stale cached content is shown, then page 1 is refreshed and the cached pages after it stay")
+    @Test("Refreshing a stale cache on launch restarts pagination")
     func staleCache() async throws {
         let api = makeThreePageAPI()
         let freshFirstPage = (1...20).map {
@@ -194,8 +196,8 @@ struct EpisodeListViewModelTests {
 
         await viewModel.start()
 
-        #expect(viewModel.episodes == freshFirstPage + cached.episodes.dropFirst(20))
-        #expect(viewModel.footer == .endReached(count: 45))
+        #expect(viewModel.episodes == freshFirstPage)
+        #expect(viewModel.footer == .loading(page: 2))
         #expect(viewModel.refreshErrorMessage == nil)
         #expect(await api.requestedPages == [1])
     }
@@ -237,10 +239,11 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.refreshErrorMessage == RepositoryError.offline.userMessage)
     }
 
-    @Test("Pull-to-refresh fetches a fresh page 1 and keeps the pages already loaded")
-    func refreshKeepsLoadedPages() async throws {
+    @Test("Pull-to-refresh discards saved pages and loads page 2 again on scroll")
+    func refreshRestartsPagination() async throws {
         let api = makeThreePageAPI()
-        let viewModel = makeViewModel(api: api)
+        let store = FileEpisodeStore.makeTemporary()
+        let viewModel = makeViewModel(api: api, store: store)
         await viewModel.start()
         await viewModel.loadNextPage()
         await viewModel.loadNextPage()
@@ -248,9 +251,30 @@ struct EpisodeListViewModelTests {
 
         await viewModel.refresh()
 
+        #expect(viewModel.episodes.map(\.id) == Array(1...20))
+        #expect(viewModel.footer == .loading(page: 2))
+        #expect(try await store.load()?.episodes.map(\.id) == Array(1...20))
+        #expect(await api.requestedPages == [1, 2, 1])
+
+        await viewModel.loadNextPage()
+        #expect(viewModel.episodes.map(\.id) == Array(1...40))
+        #expect(await api.requestedPages == [1, 2, 1, 2])
+    }
+
+    @Test("Pull-to-refresh keeps the loaded rows when the server says no page changed")
+    func refreshKeepsUnchangedPages() async throws {
+        let api = await makeRevisionedThreePageAPI()
+        let viewModel = makeViewModel(api: api)
+        await viewModel.start()
+        await viewModel.loadNextPage()
+        await viewModel.loadNextPage()
+
+        await viewModel.refresh()
+
         #expect(viewModel.episodes.map(\.id) == Array(1...40))
         #expect(viewModel.footer == .loading(page: 3))
-        #expect(await api.requestedPages == [1, 2, 1])
+        #expect(viewModel.refreshErrorMessage == nil)
+        #expect(await api.requestedPages == [1, 2, 1, 2])
     }
 
     @Test("A fresh background snapshot clears an earlier refresh error")
@@ -270,7 +294,7 @@ struct EpisodeListViewModelTests {
 
         // The background task refreshes through the same repository while the app is away.
         await api.setPage(1, .success(.make(ids: 2...2, hasNextPage: false, totalCount: 1)))
-        _ = try await repository.refreshFirstPage()
+        _ = try await repository.refreshList()
         await viewModel.refreshIfNeeded()
 
         #expect(viewModel.episodes.map(\.id) == [2])
@@ -352,9 +376,7 @@ struct EpisodeListViewModelTests {
         await viewModel.refreshIfNeeded()
         #expect(viewModel.listIdentity == 0)
 
-        // Back after two hours, with fewer episodes than before: only the fresh page 1 is kept,
-        // and it replaces the 40 loaded rows. (A catalogue of the same size keeps loaded rows.)
-        await api.setPage(1, .success(.make(ids: 1...20, hasNextPage: true, totalCount: 44)))
+        // Back after two hours, the fresh page 1 replaces the 40 loaded rows.
         currentDate = fixedDate.addingTimeInterval(7200)
         await viewModel.refreshIfNeeded()
         #expect(viewModel.episodes.count == 20)

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Bump `currentVersion` when changing the on-disk schema.
+/// Bump `currentVersion` when changing the on-disk schema in a way older files can't be read with.
+/// Optional fields added later, like `pages`, don't need a bump.
 struct CachedEpisodeSnapshot: Codable {
     static let currentVersion = 2
 
@@ -12,11 +13,18 @@ struct CachedEpisodeSnapshot: Codable {
         let characterIDs: [Int]
     }
 
+    struct CachedPage: Codable {
+        let episodeCount: Int
+        let revision: String?
+    }
+
     let version: Int
     let episodes: [CachedEpisode]
     let nextPage: Int?
     let totalCount: Int
     let refreshedAt: Date
+    /// Missing in files saved before page revisions were kept.
+    let pages: [CachedPage]?
 }
 
 extension CachedEpisodeSnapshot {
@@ -28,6 +36,7 @@ extension CachedEpisodeSnapshot {
         nextPage = snapshot.nextPage
         totalCount = snapshot.totalCount
         refreshedAt = snapshot.refreshedAt
+        pages = snapshot.pages.map { CachedPage(episodeCount: $0.episodeCount, revision: $0.revision) }
     }
 
     func toDomain() -> EpisodeSnapshot {
@@ -37,7 +46,8 @@ extension CachedEpisodeSnapshot {
             },
             nextPage: nextPage,
             totalCount: totalCount,
-            refreshedAt: refreshedAt
+            refreshedAt: refreshedAt,
+            pages: (pages ?? []).map { .init(episodeCount: $0.episodeCount, revision: $0.revision) }
         )
     }
 }

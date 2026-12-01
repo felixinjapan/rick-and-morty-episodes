@@ -6,6 +6,15 @@ struct UITestEnvironment {
     let cacheDirectory: URL
 
     init?(arguments: [String]) {
+        if arguments.contains("-paginationDemo") {
+            cacheDirectory = URL.temporaryDirectory.appending(path: "Pagination Demo", directoryHint: .isDirectory)
+            if arguments.contains("-resetCache") {
+                try? FileManager.default.removeItem(at: cacheDirectory)
+            }
+            api = DelayedEpisodeFeed(cast: .endless)
+            return
+        }
+
         guard arguments.contains("-uiTesting") else { return nil }
         let delayedFeed = arguments.contains("-delayedEpisodeFeed")
         let emptyCatalogue = arguments.contains("-emptyCatalogue")

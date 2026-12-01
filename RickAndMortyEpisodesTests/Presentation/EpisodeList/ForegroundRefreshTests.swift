@@ -27,7 +27,7 @@ private actor GatedRepository: EpisodeRepository {
 
     func loadNextPage() async throws -> EpisodeSnapshot { snapshot }
 
-    func refreshFirstPage() async throws -> EpisodeSnapshot {
+    func refreshList() async throws -> EpisodeSnapshot {
         refreshCalls += 1
         if let gate = refreshGate { await gate.wait() }
         return EpisodeSnapshot(episodes: snapshot.episodes, refreshedAt: fixedDate.addingTimeInterval(50_000))

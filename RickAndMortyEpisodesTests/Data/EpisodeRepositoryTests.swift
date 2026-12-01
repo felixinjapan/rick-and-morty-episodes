@@ -4,8 +4,8 @@ import Testing
 
 @Suite("Episode repository", TemporaryTestDirectory())
 struct EpisodeRepositoryTests {
-    @Test("Refresh makes one request and saves a fresh page 1 with the cached pages after it")
-    func refreshKeepsCachedPagesWhenCatalogueIsUnchanged() async throws {
+    @Test("Refresh makes one request and replaces the cache with page 1")
+    func refreshReplacesCachedPagesWhenCatalogueIsUnchanged() async throws {
         let api = makeThreePageAPI()
         let freshFirstPage = (1...20).map {
             Episode(id: $0, name: "Renamed \($0)", airDate: nil, code: "S01E\($0)", characterIDs: [1])
@@ -15,16 +15,16 @@ struct EpisodeRepositoryTests {
         let store = try await FileEpisodeStore.makeTemporary(containing: previous)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
 
-        let snapshot = try await repository.refreshFirstPage()
+        let snapshot = try await repository.refreshList()
 
         #expect(await api.requestedPages == [1])
-        #expect(snapshot.episodes == freshFirstPage + previous.episodes.dropFirst(20))
-        #expect(snapshot.nextPage == nil)
+        #expect(snapshot.episodes == freshFirstPage)
+        #expect(snapshot.nextPage == 2)
         #expect(snapshot.refreshedAt == fixedDate.addingTimeInterval(60))
         #expect(try await store.load() == snapshot)
     }
 
-    @Test("A bigger catalogue keeps the whole cached pages and loads the rest on scroll")
+    @Test("A bigger catalogue restarts pagination from page 1")
     func refreshWhenCatalogueGrew() async throws {
         let api = makeThreePageAPI()
         await api.setPage(1, .success(.make(ids: 1...20, hasNextPage: true, totalCount: 46)))
@@ -32,11 +32,10 @@ struct EpisodeRepositoryTests {
         let store = try await FileEpisodeStore.makeTemporary(containing: previous)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
 
-        let snapshot = try await repository.refreshFirstPage()
+        let snapshot = try await repository.refreshList()
 
-        // The last cached page had 5 of 20 places filled, so the new episode lands on it: load it again.
-        #expect(snapshot.episodes.map(\.id) == Array(1...40))
-        #expect(snapshot.nextPage == 3)
+        #expect(snapshot.episodes.map(\.id) == Array(1...20))
+        #expect(snapshot.nextPage == 2)
         #expect(snapshot.totalCount == 46)
     }
 
@@ -52,7 +51,7 @@ struct EpisodeRepositoryTests {
             api: api, store: try await FileEpisodeStore.makeTemporary(containing: previous)
         )
 
-        let snapshot = try await repository.refreshFirstPage()
+        let snapshot = try await repository.refreshList()
 
         #expect(snapshot.episodes == shiftedFirstPage)
         #expect(snapshot.nextPage == 2)
@@ -68,7 +67,7 @@ struct EpisodeRepositoryTests {
             api: api, store: try await FileEpisodeStore.makeTemporary(containing: previous)
         )
 
-        let snapshot = try await repository.refreshFirstPage()
+        let snapshot = try await repository.refreshList()
 
         #expect(snapshot.episodes.map(\.id) == Array(1...20))
         #expect(snapshot.nextPage == 2)
@@ -155,7 +154,7 @@ struct EpisodeRepositoryTests {
         #expect(await repository.knownEpisodeCount() == 45)
         #expect(await repository.loadCurrentSnapshot() == saved)
 
-        _ = try await repository.refreshFirstPage()
+        _ = try await repository.refreshList()
         #expect(await repository.knownEpisodeCount() == 46)
     }
 
@@ -170,8 +169,7 @@ struct EpisodeRepositoryTests {
         await api.holdPage(2, until: gate)
         let lateLoad = Task { try await repository.loadNextPage() }
         while !(await api.requestedPages.contains(2)) { await Task.yield() }
-        await api.setPage(1, .success(.make(ids: 101...120, hasNextPage: true)))
-        let refreshed = try await repository.refreshFirstPage()
+        let refreshed = try await repository.refreshList()
         await gate.open()
 
         #expect(try await lateLoad.value == refreshed)
@@ -187,7 +185,7 @@ struct EpisodeRepositoryTests {
         let repository = DefaultEpisodeRepository(api: api, store: store)
 
         await #expect(throws: RepositoryError.serverUnavailable) {
-            try await repository.refreshFirstPage()
+            try await repository.refreshList()
         }
         #expect(try await store.load() == previous)
     }
@@ -200,7 +198,7 @@ struct EpisodeRepositoryTests {
         let store = FileEpisodeStore.makeTemporary()
         let repository = DefaultEpisodeRepository(api: api, store: store)
 
-        let refresh = Task { try await repository.refreshFirstPage() }
+        let refresh = Task { try await repository.refreshList() }
         while await api.requestedPages.isEmpty { await Task.yield() }
         refresh.cancel()
         while await repository.refreshCallers != 0 { await Task.yield() }
@@ -219,13 +217,13 @@ struct EpisodeRepositoryTests {
         let store = FileEpisodeStore.makeTemporary()
         let repository = DefaultEpisodeRepository(api: api, store: store)
 
-        let old = Task { try await repository.refreshFirstPage() }
+        let old = Task { try await repository.refreshList() }
         while await api.requestedPages.isEmpty { await Task.yield() }
         old.cancel()
         while await repository.refreshCallers != 0 { await Task.yield() }
 
         await api.holdPage(1, until: newGate)
-        let replacement = Task { try await repository.refreshFirstPage() }
+        let replacement = Task { try await repository.refreshList() }
         while await api.requestedPages.count < 2 { await Task.yield() }
 
         await oldGate.open()
@@ -245,14 +243,14 @@ struct EpisodeRepositoryTests {
         await api.holdPage(1, until: gate)
         let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
 
-        let first = Task { try await repository.refreshFirstPage() }
-        let second = Task { try await repository.refreshFirstPage() }
+        let first = Task { try await repository.refreshList() }
+        let second = Task { try await repository.refreshList() }
         while await repository.refreshCallers < 2 { await Task.yield() }
         await gate.open()
 
         #expect(try await first.value == second.value)
         #expect(await api.requestedPages == [1])
-        _ = try await repository.refreshFirstPage()
+        _ = try await repository.refreshList()
         #expect(await api.requestedPages == [1, 1])
     }
 
@@ -264,8 +262,8 @@ struct EpisodeRepositoryTests {
         let store = FileEpisodeStore.makeTemporary()
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
 
-        let leaving = Task { try await repository.refreshFirstPage() }
-        let staying = Task { try await repository.refreshFirstPage() }
+        let leaving = Task { try await repository.refreshList() }
+        let staying = Task { try await repository.refreshList() }
         while await repository.refreshCallers < 2 { await Task.yield() }
         leaving.cancel()
         while await repository.refreshCallers > 1 { await Task.yield() }
@@ -283,7 +281,7 @@ struct EpisodeRepositoryTests {
         let repository = DefaultEpisodeRepository(api: CancelsAfterResponseAPI(), store: store, now: { fixedDate })
 
         // Its own task, so the cancellation doesn't reach the test itself.
-        let snapshot = try await Task { try await repository.refreshFirstPage() }.value
+        let snapshot = try await Task { try await repository.refreshList() }.value
 
         #expect(snapshot.episodes.map(\.id) == Array(1...20))
         #expect(try await store.load() == snapshot)
