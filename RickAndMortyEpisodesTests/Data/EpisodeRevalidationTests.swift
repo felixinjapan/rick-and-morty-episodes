@@ -158,7 +158,7 @@ struct EpisodeRevalidationTests {
         #expect(snapshot.episodes.map(\.id) == Array(1...45))
     }
 
-    @Test("A list saved without page records, by an earlier version, is refreshed from page 1")
+    @Test("A list without page records is refreshed from page 1")
     func listWithoutPageRecords() async throws {
         let api = await makeRevisionedThreePageAPI()
         let saved = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)

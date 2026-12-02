@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// Shared by the UI and the background refresh task.
-actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
+actor DefaultEpisodeRepository: EpisodeRepository {
     private let api: any RickAndMortyAPI
     private let store: FileEpisodeStore
     private let now: @Sendable () -> Date
@@ -10,14 +10,9 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
     private var latest: EpisodeSnapshot?
     private var refreshGeneration = 0
 
-    private struct Refresh {
-        let token: UUID
-        let task: Task<EpisodeSnapshot, any Error>
-        var callers = 0
-    }
-
-    private var refresh: Refresh?
-    var refreshCallers: Int { refresh?.callers ?? 0 }
+    private var refresh: (token: UUID, task: Task<EpisodeSnapshot, any Error>)?
+    /// How many times `refreshList()` was called; lets tests wait until overlapping callers joined.
+    private(set) var refreshCalls = 0
 
     init(
         api: any RickAndMortyAPI,
@@ -43,10 +38,6 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
         return latest
     }
 
-    func knownEpisodeCount() async -> Int? {
-        await loadCurrentSnapshot()?.totalCount
-    }
-
     func loadNextPage() async throws -> EpisodeSnapshot {
         let current = await loadCurrentSnapshot()
         if let current, current.nextPage == nil { return current }
@@ -59,18 +50,7 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
         if let latest, generation != refreshGeneration || latest != current {
             return latest
         }
-        // Fewer episodes than when the earlier pages loaded: some were removed, so every later
-        // episode moved back and this page would skip one. Start again from a fresh page 1.
-        if let current, loaded.totalCount < current.totalCount {
-            return try await refreshList()
-        }
-
-        // Page records are kept only while they describe the whole list, so a list saved without
-        // them (by an earlier version) keeps none and is later refreshed from page 1.
-        let earlierPages = current?.pages ?? []
-        let pages = earlierPages.count == page - 1
-            ? earlierPages + [.init(episodeCount: loaded.episodes.count, revision: loaded.revision)]
-            : []
+        let pages = (current?.pages ?? []) + [.init(episodeCount: loaded.episodes.count, revision: loaded.revision)]
         let snapshot = EpisodeSnapshot(
             episodes: (current?.episodes ?? []) + loaded.episodes,
             nextPage: loaded.hasNextPage ? page + 1 : nil,
@@ -84,32 +64,27 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
     }
 
     /// Callers that overlap share one request: pull-to-refresh, the banner's Retry and the background
-    /// task can all ask at once, and the actor interleaves them at each `await`.
+    /// task can all ask at once. Cancelling any caller cancels the shared request; a later call then
+    /// starts a new one.
     func refreshList() async throws -> EpisodeSnapshot {
-        if refreshCallers == 0 {
+        refreshCalls += 1
+        let request: (token: UUID, task: Task<EpisodeSnapshot, any Error>)
+        if let refresh, !refresh.task.isCancelled {
+            request = refresh
+        } else {
             let token = UUID()
-            let task = Task {
+            request = (token, Task {
                 defer {
                     if refresh?.token == token { refresh = nil }
                 }
                 return try await revalidate(token: token)
-            }
-            refresh = Refresh(token: token, task: task)
+            })
+            refresh = request
         }
-        guard let request = refresh else { throw CancellationError() }
-        refresh?.callers += 1
         return try await withTaskCancellationHandler {
             try await request.task.value
         } onCancel: {
-            Task { await self.leave(request.token) }
-        }
-    }
-
-    private func leave(_ token: UUID) {
-        guard refresh?.token == token else { return }
-        refresh?.callers -= 1
-        if refresh?.callers == 0 {
-            refresh?.task.cancel()
+            request.task.cancel()
         }
     }
 

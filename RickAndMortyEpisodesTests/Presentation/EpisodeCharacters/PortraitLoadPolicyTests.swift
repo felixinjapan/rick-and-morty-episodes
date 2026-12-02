@@ -30,18 +30,10 @@ struct PortraitLoadPolicyTests {
         #expect(!policy.needsLoad(url(1), at: start.advanced(by: .seconds(3600))))
     }
 
-    @Test("A portrait that can't be loaded and isn't worth retrying is never requested again")
-    func permanentFailure() {
-        var policy = PortraitLoadPolicy()
-        policy.remember(.unavailable(retryable: false), for: url(1), at: start)
-
-        #expect(!policy.needsLoad(url(1), at: start.advanced(by: .seconds(3600))))
-    }
-
-    @Test("A temporary failure is retried only after the delay")
+    @Test("A failure is retried only after the delay")
     func temporaryFailure() {
         var policy = PortraitLoadPolicy()
-        policy.remember(.unavailable(retryable: true), for: url(1), at: start)
+        policy.remember(.unavailable, for: url(1), at: start)
 
         #expect(!policy.needsLoad(url(1), at: start))
         #expect(!policy.needsLoad(url(1), at: start.advanced(by: .seconds(29))))
@@ -51,7 +43,7 @@ struct PortraitLoadPolicyTests {
     @Test("A retry that succeeds is final")
     func retrySucceeds() {
         var policy = PortraitLoadPolicy()
-        policy.remember(.unavailable(retryable: true), for: url(1), at: start)
+        policy.remember(.unavailable, for: url(1), at: start)
         policy.remember(image, for: url(1), at: start.advanced(by: .seconds(31)))
 
         #expect(!policy.needsLoad(url(1), at: start.advanced(by: .seconds(3600))))
@@ -61,7 +53,7 @@ struct PortraitLoadPolicyTests {
     func sameURLAgain() {
         var policy = PortraitLoadPolicy()
         for _ in 0..<(PortraitLoadPolicy.capacity * 2) {
-            #expect(policy.remember(.unavailable(retryable: true), for: url(1), at: start) == nil)
+            #expect(policy.remember(.unavailable, for: url(1), at: start) == nil)
         }
     }
 
@@ -84,7 +76,7 @@ struct PortraitLoadPolicyTests {
     func evictionOrder() {
         var policy = PortraitLoadPolicy()
         for number in 1...PortraitLoadPolicy.capacity {
-            policy.remember(.unavailable(retryable: true), for: url(number), at: start)
+            policy.remember(.unavailable, for: url(number), at: start)
         }
         policy.request(url(1))
 

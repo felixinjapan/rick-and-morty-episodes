@@ -9,10 +9,9 @@ actor FileEpisodeStore {
         self.fileURL = fileURL
     }
 
-    /// The saved list, or `nil` if there is none or it was written in another format version.
-    /// Throws if the file exists but can't be read.
+    /// The saved list, or `nil` if there is none. Throws if the file exists but can't be read or decoded.
     func load() throws -> EpisodeSnapshot? {
-        try CacheFiles.load(CachedEpisodeSnapshot.self, from: fileURL, version: CachedEpisodeSnapshot.currentVersion)?
+        try CacheFiles.load(CachedEpisodeSnapshot.self, from: fileURL)?
             .toDomain()
     }
 

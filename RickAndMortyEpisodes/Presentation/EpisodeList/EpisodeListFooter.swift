@@ -4,14 +4,9 @@ struct EpisodeListFooter: View {
     let footer: EpisodeListViewModel.Footer
     /// The screen shows its own spinner, so this one only has to keep the page request alive.
     let isFirstPage: Bool
-    let viewport: CGRect
     let loadNextPage: () async -> Void
-    @State private var isNearViewport = false
 
     var body: some View {
-        // The transform captures a copy so it doesn't capture the view itself.
-        let viewport = viewport
-        let prefetchTrigger = FooterPrefetchTrigger()
         Group {
             switch footer {
             case .none:
@@ -22,10 +17,9 @@ struct EpisodeListFooter: View {
                     .opacity(isFirstPage ? 0 : 1)
                     .accessibilityHidden(isFirstPage)
                     .accessibilityLabel(.episodeListLoadingMore)
-                    .task(id: isNearViewport ? page : nil) {
-                        guard isNearViewport, !Task.isCancelled else { return }
-                        await loadNextPage()
-                    }
+                    // List creates the footer row as it nears the screen, so this starts the next
+                    // page before the user reaches the bottom.
+                    .task(id: page) { await loadNextPage() }
             case .failed(let message):
                 VStack(spacing: 8) {
                     Text(message)
@@ -47,9 +41,5 @@ struct EpisodeListFooter: View {
             }
         }
         .padding(.vertical, 12)
-        // Called only when near/not-near changes, so scrolling doesn't re-render the footer on every frame.
-        .onGeometryChange(for: Bool.self) { proxy in
-            prefetchTrigger.isNear(proxy.frame(in: .global), viewport: viewport)
-        } action: { isNearViewport = $0 }
     }
 }

@@ -5,23 +5,18 @@ import Testing
 @MainActor
 @Suite("Episode character loading")
 struct EpisodeCharactersViewModelTests {
-    @Test("Portraits retry temporary server errors once and keep a placeholder for a missing image")
+    @Test("A failed portrait shows its placeholder and is not asked for again before the retry delay")
     func portraitFailures() async throws {
         let url = try #require(URL(string: "https://example.com/portrait.png"))
-        let recovering = CharacterBatchRecorder(portraitURL: url, firstPortraitError: .serverUnavailable)
-        let missing = CharacterBatchRecorder(portraitURL: url, firstPortraitError: .notFound)
-        let recoveringModel = makeViewModel(characterIDs: [1], repository: recovering)
-        let missingModel = makeViewModel(characterIDs: [1], repository: missing)
+        let repository = CharacterBatchRecorder(portraitURL: url, firstPortraitError: .serverUnavailable)
+        let viewModel = makeViewModel(characterIDs: [1], repository: repository)
 
-        await recoveringModel.loadVisibleCast(visibleIDs: [1])
-        await missingModel.loadVisibleCast(visibleIDs: [1])
-        await missingModel.loadVisibleCast(visibleIDs: [1])
+        await viewModel.loadVisibleCast(visibleIDs: [1])
+        await viewModel.loadVisibleCast(visibleIDs: [1])
 
-        #expect(await recovering.portraitRequests == [url, url])
-        #expect(await missing.portraitRequests == [url])
-        guard case .loaded = recoveringModel.portraits.phase(for: url),
-              case .failed = missingModel.portraits.phase(for: url) else {
-            Issue.record("Expected the temporary failure to recover and the missing portrait to stay unavailable")
+        #expect(await repository.portraitRequests == [url])
+        guard case .failed = viewModel.portraits.phase(for: url) else {
+            Issue.record("Expected the failed portrait to show its placeholder")
             return
         }
     }
@@ -204,7 +199,7 @@ private func makeViewModel(
 ) -> EpisodeCharactersViewModel {
     EpisodeCharactersViewModel(
         characterIDs: characterIDs, repository: repository,
-        loadThumbnail: PortraitLoader(repository: repository, sleep: { _ in }).loadThumbnail, sleep: sleep
+        loadThumbnail: PortraitLoader(repository: repository).loadThumbnail, sleep: sleep
     )
 }
 

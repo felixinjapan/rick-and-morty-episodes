@@ -31,9 +31,9 @@ flowchart TD
     Deps -.->|wires| Repos
 ```
 
-Views take only view models. `CharacterScreens` creates the cast and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. The app owns one `AppRoot` and shares its repositories across windows. Each `EpisodeListWindow` keeps its own episode list view model and calls `refreshIfNeeded()` on scene activation. Background refresh is scheduled at the app level. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images and retries temporary failures once. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
+Views take only view models. `CharacterScreens` creates the cast and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. The app owns one `AppRoot` and shares its repositories across windows. Each `EpisodeListWindow` keeps its own episode list view model and calls `refreshIfNeeded()` on scene activation. Background refresh is scheduled at the app level. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
 
-Rules that decide when to ask again are small, pure types, so they are tested without a view model or a store. `Domain` holds only the rules about the data, and imports nothing but Foundation: `CharacterCachePolicy` (details expire by age or when the catalogue changes size) and `EpisodeRefreshPolicy` (the list is stale after 12 hours). `DefaultCharacterRepository` gets the catalogue size from `EpisodeCatalogue`, a one-method protocol in `Domain` that `DefaultEpisodeRepository` answers from memory, so the character repository sees only that number and the composition root just passes the episode repository in. Rules that only tune how the screens load sit in `Presentation`, next to the screens that use them: `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay, and how many outcomes to remember), `PortraitFailure` (which failures are retried, and after how long) and `CastChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
+Rules that decide when to ask again are small, pure types, so they are tested without a view model or a store. `Domain` holds only the rules about the data, and imports nothing but Foundation: `CharacterCachePolicy` (details expire after 30 days) and `EpisodeRefreshPolicy` (the list is stale after 12 hours). Rules that only tune how the screens load sit in `Presentation`, next to the screens that use them: `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay after a failure, and how many outcomes to remember) and `CastChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
 
 `APIError` is translated to `RepositoryError` in the data layer. `Presentation/Shared/ErrorMessages.swift` maps repository errors to user-facing messages. Cancellation stays silent.
 
@@ -45,7 +45,7 @@ Rules that decide when to ask again are small, pure types, so they are tested wi
 | Persist episodes as a JSON snapshot and character details as individual JSON files | The episode list is small and read as a whole. Per-character files let the app save a character without rewriting the rest of the cache. Actors serialize access to the stores. |
 | Load character details in chunks: 20, then 80, then 80 at a time | The first request is small so the first screen fills quickly, and the next 80 follow at once. Later chunks start when a visible row is 80% through the loaded chunk. A request holds at most 80 IDs, so the URL and response stay small for any cast, and a short cast needs one or two requests. A jump loads the chunk around its destination, not the chunks in between. Later viewports wait 200 ms so a fling can skip rows. Portraits stay lazy: only rows near the viewport start a download. |
 | Schedule background refresh and check freshness in the foreground | iOS decides whether the background task runs. Checking freshness on launch and return gives the app another chance to refresh while cached episodes stay visible. |
-| Pull to refresh on the episode list only | Character details rarely change. Saved details expire after 30 days, or when a refresh of the episode list finds a different episode count, so they are fetched again the next time they are opened. After a failure, the detail screen offers Retry, and the episode's character list falls back to saved details, retries portraits after 30 seconds, and shows a Retry bar while any visible row has failed, so recovery doesn't depend on scrolling. Character requests skip the iOS HTTP cache, which the API allows to answer for 90 days, so an expired detail is fetched from the server. A forced refresh there would need a cache bypass and its own "last updated" label. |
+| Pull to refresh on the episode list only | Character details rarely change. Saved details expire after 30 days, so a character's episode count catches up with new episodes, and they are fetched again the next time they are opened. After a failure, the detail screen offers Retry, and the episode's character list falls back to saved details, retries portraits after 30 seconds, and shows a Retry bar while any visible row has failed, so recovery doesn't depend on scrolling. Character requests skip the iOS HTTP cache, which the API allows to answer for 90 days, so an expired detail is fetched from the server. A forced refresh there would need a cache bypass and its own "last updated" label. |
 | No use-case layer, no SwiftData | Each screen calls one repository method, so a use case would only forward the call. Episodes and characters are small and read whole or by ID, so JSON files behind actor stores cover offline use without a database schema or migrations. Revisit both if a screen needs to combine several repositories or query the cache. |
 | Export through the share sheet, writing the file only when a destination is picked | The export button is a `ShareLink`, so it behaves like the share control users expect and saves nothing by itself. `CharacterExportFile` is `Transferable` and writes the small text file to the temporary folder when the user chooses Save to Files, AirDrop or another app. |
 
@@ -65,7 +65,7 @@ flowchart TD
     A -- all checked --> G[Save, stamp refreshedAt]
 ```
 
-A list without page records, saved by an earlier version, is refreshed from page 1 and records pages from then on. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll. A page loaded on scroll while a refresh runs is kept.
+A list without page records is refreshed from page 1. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll. A page loaded on scroll while a refresh runs is kept.
 
 ## Viewing a character
 
@@ -79,7 +79,7 @@ by ID. The detail screen uses `character(id:)` and shows a Retry button if loadi
 ```mermaid
 flowchart TD
     A[Character row appears or detail opens] --> B{Saved details?}
-    B -- yes --> C{"Catalogue size unchanged<br/>(or unknown) and under 30 days old?"}
+    B -- yes --> C{"Under 30 days old?"}
     C -- yes --> R1[Return saved details, no request]
     B -- no --> F[Fetch from API]
     C -- no --> F
@@ -91,8 +91,8 @@ flowchart TD
     G -- no --> E
 ```
 
-`DefaultPortraitRepository`, separate from the character repository, reuses any readable portrait it has
-saved, regardless of age. If the file is missing or unreadable, it downloads and saves a replacement.
+`DefaultPortraitRepository`, separate from the character repository, reuses any portrait it has
+saved, regardless of age. Only downloads that decode as images are saved. If the file is missing or unreadable, it downloads and saves a replacement.
 Callers asking for the same portrait at once share one download. At capacity, the cast drops the least recently requested portrait outside the visible rows first.
 
 ## Concurrency map
@@ -145,11 +145,10 @@ flowchart TD
     ChRepo --> ChStore
     PortRepo --> API
     PortRepo --> Portraits
-    ChRepo -. "catalogue size" .-> EpRepo
 ```
 
-- The UI and the background task share the `DefaultEpisodeRepository` actor. Refresh requests can overlap, and the file store writes snapshots one at a time.
-- **Paging starts near the viewport.** The footer starts a request when it comes within 120 points of the visible list. After each append it measures its new position before another page can start. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced. If a page reports fewer episodes than the earlier pages did, some were removed and the loaded pages have shifted, so the repository drops that page and starts again from a fresh page 1 rather than skip an episode. A bigger total keeps the pages, because new episodes are added at the end.
+- The UI and the background task share the `DefaultEpisodeRepository` actor. Overlapping refresh calls share one request; cancelling any caller cancels it, and the next call starts a new one. The file store writes snapshots one at a time.
+- **Paging starts when the footer row is created.** `List` builds the footer as it nears the screen, and its `.task(id: page)` asks for the next page. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced.
 - **Refresh errors leave the footer alone.** A failed pull-to-refresh or stale check with rows on screen sets a separate message and the cached list stays usable. A cancelled request shows nothing.
 
 ## Background refresh

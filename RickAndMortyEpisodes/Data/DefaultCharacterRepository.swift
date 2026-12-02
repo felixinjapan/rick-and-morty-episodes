@@ -1,12 +1,11 @@
 import Foundation
 import os
 
-/// Details expire by age or catalogue size. Failed fetches fall back to saved details,
+/// Details expire by age. Failed fetches fall back to saved details,
 /// except for not-found responses and cancellation.
 actor DefaultCharacterRepository: CharacterRepository {
     private let api: any RickAndMortyAPI
     private let store: FileCharacterStore
-    private let catalogue: any EpisodeCatalogue
     private let policy: CharacterCachePolicy
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultCharacterRepository")
@@ -15,27 +14,24 @@ actor DefaultCharacterRepository: CharacterRepository {
     init(
         api: any RickAndMortyAPI,
         store: FileCharacterStore,
-        catalogue: any EpisodeCatalogue,
         policy: CharacterCachePolicy,
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.api = api
         self.store = store
-        self.catalogue = catalogue
         self.policy = policy
         self.now = now
     }
 
     func character(id: Int) async throws -> CharacterDetails {
-        let current = await catalogue.knownEpisodeCount()
         let saved = await savedCharacter(id: id)
-        if let saved, isFresh(saved, catalogueCount: current) {
+        if let saved, isFresh(saved) {
             return saved.details
         }
 
         do {
             let details = try await translatingErrors(logger: logger) { try await api.character(id: id) }
-            await save(details, catalogueCount: current)
+            await save([details])
             return details
         } catch let error as RepositoryError where error != .notFound {
             guard let saved else { throw error }
@@ -46,11 +42,10 @@ actor DefaultCharacterRepository: CharacterRepository {
 
     func characters(ids: [Int]) async -> [Int: CharacterDetails] {
         guard !ids.isEmpty else { return [:] }
-        let current = await catalogue.knownEpisodeCount()
         let sortedIDs = Set(ids).sorted()
         let saved = await savedCharacters(ids: sortedIDs)
         guard !Task.isCancelled else { return [:] }
-        let (fresh, stale, idsToFetch) = partition(sortedIDs, saved: saved, catalogueCount: current)
+        let (fresh, stale, idsToFetch) = partition(sortedIDs, saved: saved)
         guard !idsToFetch.isEmpty else { return fresh }
 
         var available = fresh
@@ -63,7 +58,7 @@ actor DefaultCharacterRepository: CharacterRepository {
             let requested = Set(idsToFetch)
             let received = fetched.filter { requested.contains($0.id) }
             for details in received { available[details.id] = details }
-            await save(received, catalogueCount: current)
+            await save(received)
         } catch let error as RepositoryError where error != .notFound {
             available.merge(stale) { fresh, _ in fresh }
         } catch {
@@ -73,14 +68,14 @@ actor DefaultCharacterRepository: CharacterRepository {
     }
 
     private func partition(
-        _ ids: [Int], saved: [Int: StoredCharacter], catalogueCount current: Int?
+        _ ids: [Int], saved: [Int: StoredCharacter]
     ) -> (fresh: [Int: CharacterDetails], stale: [Int: CharacterDetails], toFetch: [Int]) {
         var fresh: [Int: CharacterDetails] = [:]
         var stale: [Int: CharacterDetails] = [:]
         var toFetch: [Int] = []
         for id in ids {
             if let saved = saved[id] {
-                if isFresh(saved, catalogueCount: current) {
+                if isFresh(saved) {
                     fresh[id] = saved.details
                     continue
                 }
@@ -91,11 +86,8 @@ actor DefaultCharacterRepository: CharacterRepository {
         return (fresh, stale, toFetch)
     }
 
-    private func isFresh(_ saved: StoredCharacter, catalogueCount current: Int?) -> Bool {
-        policy.isFresh(
-            savedAt: saved.savedAt, savedCatalogueCount: saved.catalogueCount,
-            currentCatalogueCount: current, now: now()
-        )
+    private func isFresh(_ saved: StoredCharacter) -> Bool {
+        policy.isFresh(savedAt: saved.savedAt, now: now())
     }
 
     private func savedCharacter(id: Int) async -> StoredCharacter? {
@@ -124,13 +116,9 @@ actor DefaultCharacterRepository: CharacterRepository {
     }
 
     /// A failed save only costs offline availability, so it is logged, not shown to the user.
-    private func save(_ details: CharacterDetails, catalogueCount: Int?) async {
-        await save([details], catalogueCount: catalogueCount)
-    }
-
-    private func save(_ characters: [CharacterDetails], catalogueCount: Int?) async {
+    private func save(_ characters: [CharacterDetails]) async {
         guard !characters.isEmpty else { return }
-        let stored = characters.map { StoredCharacter(details: $0, catalogueCount: catalogueCount, savedAt: now()) }
+        let stored = characters.map { StoredCharacter(details: $0, savedAt: now()) }
         for character in stored { cache[character.details.id] = character }
         for (id, error) in await store.save(stored) {
             logger.error("Failed to save character \(id): \(error.localizedDescription, privacy: .public)")

@@ -13,15 +13,9 @@ enum CacheFiles {
         return try Data(contentsOf: url)
     }
 
-    static func load<Value: Decodable>(_ type: Value.Type, from url: URL, version: Int) throws -> Value? {
+    static func load<Value: Decodable>(_ type: Value.Type, from url: URL) throws -> Value? {
         guard let data = try read(url) else { return nil }
-        let decoder = JSONDecoder()
-        guard try decoder.decode(VersionOnly.self, from: data).version == version else { return nil }
-        return try decoder.decode(type, from: data)
-    }
-
-    private struct VersionOnly: Decodable {
-        let version: Int?
+        return try JSONDecoder().decode(type, from: data)
     }
 
     static func write(_ data: Data, to url: URL) throws {

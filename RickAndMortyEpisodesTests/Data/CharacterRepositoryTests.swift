@@ -7,7 +7,7 @@ let apiToDomainErrors: [(APIError, RepositoryError)] = [
     (.offline, .offline),
     (.timedOut, .timedOut),
     (.http(statusCode: 404), .notFound),
-    (.http(statusCode: 429), .rateLimited),
+    (.http(statusCode: 429), .serverUnavailable),
     (.http(statusCode: 503), .serverUnavailable),
     (.invalidResponse, .serverUnavailable),
     (.decoding, .unreadableData),
@@ -69,7 +69,7 @@ struct CharacterRepositoryTests {
             originName: "Earth (C-137)", episodeCount: 1, imageURL: nil
         )
         let store = FileCharacterStore.makeTemporary()
-        try await store.save(StoredCharacter(details: .rick, catalogueCount: nil, savedAt: fixedDate))
+        try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
         let api = StubAPI(characters: [2: .success(morty)])
         let repository = DefaultCharacterRepository.makeTemporary(api: api, store: store)
 
@@ -81,43 +81,17 @@ struct CharacterRepositoryTests {
         #expect(await api.requestedCharacterBatches == [[2, 99999]])
     }
 
-    @Test("A rate-limited episode batch still returns stale cached details")
+    @Test("A rate-limited episode batch still returns out of date saved details")
     func rateLimitedEpisodeBatch() async throws {
         let store = FileCharacterStore.makeTemporary()
-        try await store.save(StoredCharacter(details: .rick, catalogueCount: 45, savedAt: fixedDate))
+        try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
         let api = StubAPI(characters: [1: .failure(APIError.http(statusCode: 429))])
         let repository = DefaultCharacterRepository.makeTemporary(
-            api: api, store: store, catalogue: StubCatalogue { 46 }
+            api: api, store: store, now: { fixedDate.addingTimeInterval(7200) }
         )
 
         #expect(await repository.characters(ids: [1, 2]) == [1: .rick])
         #expect(await api.requestedCharacterBatches == [[1, 2]])
-    }
-
-    @Test("Details saved under another catalogue size are fetched again")
-    func catalogueSizeChanged() async throws {
-        let size = OSAllocatedUnfairLock<Int?>(initialState: 45)
-        let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(
-            api: api, catalogue: StubCatalogue { size.withLock { $0 } }
-        )
-        _ = try await repository.character(id: 1)
-
-        size.withLock { $0 = 46 }
-        _ = try await repository.character(id: 1)
-
-        #expect(await api.requestedCharacters == [1, 1])
-    }
-
-    @Test("Details saved under the same catalogue size are not fetched again")
-    func catalogueSizeUnchanged() async throws {
-        let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(api: api, catalogue: StubCatalogue { 45 })
-
-        _ = try await repository.character(id: 1)
-        _ = try await repository.character(id: 1)
-
-        #expect(await api.requestedCharacters == [1])
     }
 
     @Test("Saved details older than the maximum age are fetched again")
@@ -161,14 +135,14 @@ struct CharacterRepositoryTests {
     }
 
     private func makeRepositoryWithStaleDetails(failingWith error: any Error) async throws -> DefaultCharacterRepository {
-        let size = OSAllocatedUnfairLock<Int?>(initialState: 45)
+        let clock = OSAllocatedUnfairLock(initialState: fixedDate)
         let api = StubAPI(characters: [1: .success(.rick)])
         let repository = DefaultCharacterRepository.makeTemporary(
-            api: api, catalogue: StubCatalogue { size.withLock { $0 } }
+            api: api, maxAge: 3600, now: { clock.withLock { $0 } }
         )
         _ = try await repository.character(id: 1)
 
-        size.withLock { $0 = 46 }
+        clock.withLock { $0 = fixedDate.addingTimeInterval(7200) }
         await api.setCharacter(1, .failure(error))
         return repository
     }

@@ -4,7 +4,7 @@ import Testing
 
 @Suite("File character store", TemporaryTestDirectory())
 struct FileCharacterStoreTests {
-    private let saved = StoredCharacter(details: .rick, catalogueCount: 51, savedAt: fixedDate)
+    private let saved = StoredCharacter(details: .rick, savedAt: fixedDate)
 
     @Test("A saved character reads back unchanged")
     func roundTrip() async throws {
@@ -19,7 +19,7 @@ struct FileCharacterStoreTests {
         let details = CharacterDetails(
             id: 7, name: "X", status: status, species: "Alien", originName: "Y", episodeCount: 2, imageURL: nil
         )
-        let stored = StoredCharacter(details: details, catalogueCount: nil, savedAt: fixedDate)
+        let stored = StoredCharacter(details: details, savedAt: fixedDate)
 
         try await store.save(stored)
 
@@ -33,7 +33,7 @@ struct FileCharacterStoreTests {
             details: CharacterDetails(
                 id: 2, name: "Morty", status: .alive, species: "Human", originName: "Earth", episodeCount: 3, imageURL: nil
             ),
-            catalogueCount: nil, savedAt: fixedDate
+            savedAt: fixedDate
         )
 
         let failures = await store.save([saved, other])
@@ -57,15 +57,6 @@ struct FileCharacterStoreTests {
         #expect(try await FileCharacterStore.makeTemporary().load(id: 1) == nil)
     }
 
-    @Test("A file from another format version is treated as not saved")
-    func otherFormatVersion() async throws {
-        let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data(#"{"version":99,"id":1}"#.utf8).write(to: directory.appending(path: "1.json"))
-
-        #expect(try await FileCharacterStore(directory: directory).load(id: 1) == nil)
-    }
-
     @Test("A file that can't be read is an error, not a missing character")
     func unreadableFile() async throws {
         let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
@@ -84,16 +75,16 @@ struct FileCharacterStoreTests {
                 id: 2, name: "Morty Smith", status: .alive, species: "Human", originName: "unknown",
                 episodeCount: 51, imageURL: nil
             ),
-            catalogueCount: 51, savedAt: fixedDate
+            savedAt: fixedDate
         )
         try await store.save(saved)
         try await store.save(other)
         let otherBefore = try Data(contentsOf: directory.appending(path: "2.json"))
 
-        try await store.save(StoredCharacter(details: .rick, catalogueCount: 52, savedAt: fixedDate))
+        try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate.addingTimeInterval(60)))
 
         #expect(try Data(contentsOf: directory.appending(path: "2.json")) == otherBefore)
-        #expect(try await store.load(id: 1)?.catalogueCount == 52)
+        #expect(try await store.load(id: 1)?.savedAt == fixedDate.addingTimeInterval(60))
         #expect(Set(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) == ["1.json", "2.json"])
     }
 

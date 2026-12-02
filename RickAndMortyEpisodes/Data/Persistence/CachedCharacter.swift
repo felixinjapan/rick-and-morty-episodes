@@ -1,10 +1,7 @@
 import Foundation
 
-/// Bump `currentVersion` when changing the on-disk schema.
+/// A file that doesn't decode, such as one with an older layout, is treated as not saved.
 struct CachedCharacter: Codable {
-    static let currentVersion = 1
-
-    let version: Int
     let id: Int
     let name: String
     let status: String
@@ -12,14 +9,12 @@ struct CachedCharacter: Codable {
     let originName: String
     let episodeCount: Int
     let imageURL: URL?
-    let catalogueCount: Int?
     let savedAt: Date
 }
 
 extension CachedCharacter {
     init(_ stored: StoredCharacter) {
         let details = stored.details
-        version = Self.currentVersion
         id = details.id
         name = details.name
         status = details.status.rawValue
@@ -27,7 +22,6 @@ extension CachedCharacter {
         originName = details.originName
         episodeCount = details.episodeCount
         imageURL = details.imageURL
-        catalogueCount = stored.catalogueCount
         savedAt = stored.savedAt
     }
 
@@ -42,7 +36,6 @@ extension CachedCharacter {
                 episodeCount: episodeCount,
                 imageURL: imageURL
             ),
-            catalogueCount: catalogueCount,
             savedAt: savedAt
         )
     }

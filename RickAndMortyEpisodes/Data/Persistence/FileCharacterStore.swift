@@ -7,10 +7,9 @@ actor FileCharacterStore {
         self.directory = directory
     }
 
-    /// The saved character, or `nil` if there is none or it was written in another format version.
-    /// Throws if the file exists but can't be read.
+    /// The saved character, or `nil` if there is none. Throws if the file exists but can't be read or decoded.
     func load(id: Int) throws -> StoredCharacter? {
-        try CacheFiles.load(CachedCharacter.self, from: fileURL(for: id), version: CachedCharacter.currentVersion)?
+        try CacheFiles.load(CachedCharacter.self, from: fileURL(for: id))?
             .toDomain()
     }
 
