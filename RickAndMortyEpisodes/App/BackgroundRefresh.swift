@@ -33,7 +33,7 @@ enum BackgroundRefresh {
         scheduleNext()
         do {
             let snapshot = try await repository.refreshList()
-            logger.info("Background refresh fetched \(snapshot.episodes.count) episodes")
+            logger.info("Background refresh saved \(snapshot.episodes.count) episodes")
         } catch is CancellationError {
             logger.info("Background refresh cancelled")
         } catch {

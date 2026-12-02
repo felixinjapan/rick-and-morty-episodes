@@ -149,6 +149,20 @@ actor DefaultEpisodeRepository: EpisodeRepository, EpisodeCatalogue {
 
         guard let current, !pages.isEmpty else { return try await saveFirstPage(nil, token: token) }
 
+        // Pages loaded on scroll while this refresh ran are kept: they came after `current`, from
+        // the same catalogue, so they are as fresh as the pages just checked.
+        if pages.count == current.pages.count, let latest,
+           latest.totalCount == current.totalCount, latest.pages.count > current.pages.count,
+           latest.episodes.starts(with: current.episodes, by: { $0.id == $1.id }) {
+            return try await save(EpisodeSnapshot(
+                episodes: episodes + latest.episodes.dropFirst(current.episodes.count),
+                nextPage: latest.nextPage,
+                totalCount: current.totalCount,
+                refreshedAt: now(),
+                pages: pages + latest.pages.dropFirst(current.pages.count)
+            ), token: token)
+        }
+
         let nextPage: Int? = if pages.count < current.pages.count {
             // Pages saved without a revision weren't checked, so they load again on scroll.
             pages.count + 1

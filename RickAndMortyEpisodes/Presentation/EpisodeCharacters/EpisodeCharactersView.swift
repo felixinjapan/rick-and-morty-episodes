@@ -1,11 +1,20 @@
 import SwiftUI
 
 struct EpisodeCharactersView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let episode: Episode
     let screens: CharacterScreens
     @State private var lazyViewModel: LazyValue<EpisodeCharactersViewModel>
     @State private var visibleIDs: Set<Int> = []
     @State private var viewport: CGRect = .zero
+    /// Bumped by Retry: it changes the loading task's identity, so the visible rows load again
+    /// even though they haven't changed.
+    @State private var retryCount = 0
+
+    private struct CastLoad: Equatable {
+        let visibleIDs: Set<Int>
+        let retryCount: Int
+    }
 
     init(episode: Episode, screens: CharacterScreens) {
         self.episode = episode
@@ -28,9 +37,16 @@ struct EpisodeCharactersView: View {
                 screens.makeDetail(route) { try await viewModel.character(id: route.id) }
             }
         }
-        .task(id: visibleIDs) { [visibleIDs] in
+        .task(id: CastLoad(visibleIDs: visibleIDs, retryCount: retryCount)) { [visibleIDs] in
             await viewModel.loadVisibleCast(visibleIDs: visibleIDs)
         }
+        .safeAreaInset(edge: .bottom) {
+            if viewModel.hasFailedRows(among: visibleIDs) {
+                FailedCastRowsBar { retryCount += 1 }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: viewModel.hasFailedRows(among: visibleIDs))
     }
 
     private var episodeSummarySection: some View {
