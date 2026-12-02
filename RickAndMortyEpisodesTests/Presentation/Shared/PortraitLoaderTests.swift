@@ -19,15 +19,14 @@ struct PortraitLoaderTests {
         #expect(max(image.width, image.height) <= 16)
     }
 
-    @Test("A missing portrait is unavailable and not worth retrying")
+    @Test("A missing portrait is unavailable")
     func missingPortrait() async {
         let loader = PortraitLoader(repository: DefaultPortraitRepository.makeTemporary(api: StubAPI()))
 
-        guard case .unavailable(let retryable)? = await loader.thumbnail(for: .rick) else {
+        guard case .unavailable? = await loader.thumbnail(for: .rick) else {
             Issue.record("Expected an unavailable portrait")
             return
         }
-        #expect(!retryable)
     }
 
     @Test("A cancelled load reports nothing")

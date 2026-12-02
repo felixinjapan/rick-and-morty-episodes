@@ -505,18 +505,6 @@
         }
       }
     },
-    "error.rateLimited" : {
-      "comment" : "Error message: the server is rate limiting the app",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many requests. Please try again in a moment."
-          }
-        }
-      }
-    },
     "error.serverUnavailable" : {
       "comment" : "Error message: server error or unexpected response",
       "extractionState" : "manual",

@@ -400,7 +400,7 @@ struct EpisodeListViewModelTests {
 
         let first = Task { await viewModel.refresh() }
         let second = Task { await viewModel.refresh() }
-        while await repository.refreshCallers < 2 { await Task.yield() }
+        while await repository.refreshCalls < 2 { await Task.yield() }
         #expect(viewModel.isRefreshing)
 
         await gate.open()

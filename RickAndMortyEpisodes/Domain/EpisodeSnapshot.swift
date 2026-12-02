@@ -16,8 +16,7 @@ struct EpisodeSnapshot: Sendable, Equatable {
     /// When the server last confirmed the list: page 1 was fetched, or every loaded page was
     /// confirmed unchanged.
     let refreshedAt: Date
-    /// The loaded pages in order, covering `episodes`. Empty when that isn't known (a list saved by
-    /// an earlier version of the app); such a list is refreshed from page 1.
+    /// The loaded pages in order, covering `episodes`. A refresh asks the server about each one.
     let pages: [LoadedPage]
 
     init(

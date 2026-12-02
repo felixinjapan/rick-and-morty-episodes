@@ -62,7 +62,6 @@ enum AppDependencies {
             characters: DefaultCharacterRepository(
                 api: api,
                 store: FileCharacterStore(directory: charactersDirectory),
-                catalogue: episodes,
                 policy: CharacterCachePolicy(maxAge: characterMaxAge)
             ),
             portraits: DefaultPortraitRepository(

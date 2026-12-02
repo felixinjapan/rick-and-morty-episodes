@@ -33,11 +33,11 @@ struct PortraitLoadPolicy {
         requestedAt: Int? = nil, protecting visible: Set<URL> = []
     ) -> URL? {
         let request = requestedAt ?? self.request(url)
-        let retryAfter: ContinuousClock.Instant?
-        if case .unavailable(retryable: true) = outcome {
-            retryAfter = now.advanced(by: Self.retryDelay)
+        // A failed portrait is asked for again on a later cast load once the delay has passed.
+        let retryAfter: ContinuousClock.Instant? = if case .unavailable = outcome {
+            now.advanced(by: Self.retryDelay)
         } else {
-            retryAfter = nil
+            nil
         }
         remembered[url] = Entry(retryAfter: retryAfter, request: request)
 

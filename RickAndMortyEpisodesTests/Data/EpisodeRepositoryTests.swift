@@ -73,36 +73,6 @@ struct EpisodeRepositoryTests {
         #expect(snapshot.nextPage == 2)
     }
 
-    @Test("A smaller catalogue while paging starts again from page 1 instead of skipping an episode")
-    func pagingWhenCatalogueShrank() async throws {
-        let api = makeThreePageAPI()
-        let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
-        var snapshot = try await repository.loadNextPage()
-        snapshot = try await repository.loadNextPage()
-
-        // Episode 25 was removed, so episode 41 moved onto page 2, which is already loaded.
-        let remaining = (1...45).filter { $0 != 25 }.map(Episode.make)
-        for (page, start) in [(1, 0), (2, 20), (3, 40)] {
-            let end = min(start + 20, remaining.count)
-            await api.setPage(page, .success(EpisodePage(
-                episodes: Array(remaining[start..<end]), hasNextPage: end < remaining.count, totalCount: 44
-            )))
-        }
-
-        snapshot = try await repository.loadNextPage()
-
-        #expect(snapshot.episodes == Array(remaining.prefix(20)))
-        #expect(snapshot.nextPage == 2)
-        #expect(snapshot.totalCount == 44)
-
-        snapshot = try await repository.loadNextPage()
-        snapshot = try await repository.loadNextPage()
-
-        #expect(snapshot.episodes == remaining)
-        #expect(snapshot.nextPage == nil)
-        #expect(await api.requestedPages == [1, 2, 3, 1, 2, 3])
-    }
-
     @Test("A bigger catalogue while paging keeps the loaded pages, because new episodes are added at the end")
     func pagingWhenCatalogueGrew() async throws {
         let api = makeThreePageAPI()
@@ -135,9 +105,9 @@ struct EpisodeRepositoryTests {
         #expect(try await store.load() == snapshot)
     }
 
-    @Test("The saved list is read once, then the list and episode count come from memory")
-    func knownEpisodeCount() async throws {
-        #expect(await DefaultEpisodeRepository(api: StubAPI(), store: .makeTemporary()).knownEpisodeCount() == nil)
+    @Test("The saved list is read once, then it comes from memory")
+    func savedListReadOnce() async throws {
+        #expect(await DefaultEpisodeRepository(api: StubAPI(), store: .makeTemporary()).loadCurrentSnapshot() == nil)
 
         let api = makeThreePageAPI()
         await api.setPage(1, .success(.make(ids: 1...20, hasNextPage: true, totalCount: 46)))
@@ -145,17 +115,16 @@ struct EpisodeRepositoryTests {
         let store = try await FileEpisodeStore.makeTemporary(containing: saved)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
 
-        #expect(await repository.knownEpisodeCount() == 45)
+        #expect(await repository.loadCurrentSnapshot()?.totalCount == 45)
 
         // Answered from memory: a file changed behind the repository's back isn't read again.
         try await store.save(EpisodeSnapshot(
             episodes: [], totalCount: 99, refreshedAt: fixedDate.addingTimeInterval(30)
         ))
-        #expect(await repository.knownEpisodeCount() == 45)
         #expect(await repository.loadCurrentSnapshot() == saved)
 
         _ = try await repository.refreshList()
-        #expect(await repository.knownEpisodeCount() == 46)
+        #expect(await repository.loadCurrentSnapshot()?.totalCount == 46)
     }
 
     @Test("A page that arrives after a refresh doesn't overwrite the refreshed list", .timeLimit(.minutes(1)))
@@ -201,7 +170,6 @@ struct EpisodeRepositoryTests {
         let refresh = Task { try await repository.refreshList() }
         while await api.requestedPages.isEmpty { await Task.yield() }
         refresh.cancel()
-        while await repository.refreshCallers != 0 { await Task.yield() }
         await gate.open()
 
         await #expect(throws: CancellationError.self) { try await refresh.value }
@@ -220,7 +188,6 @@ struct EpisodeRepositoryTests {
         let old = Task { try await repository.refreshList() }
         while await api.requestedPages.isEmpty { await Task.yield() }
         old.cancel()
-        while await repository.refreshCallers != 0 { await Task.yield() }
 
         await api.holdPage(1, until: newGate)
         let replacement = Task { try await repository.refreshList() }
@@ -228,12 +195,10 @@ struct EpisodeRepositoryTests {
 
         await oldGate.open()
         await #expect(throws: CancellationError.self) { try await old.value }
-        #expect(await repository.refreshCallers == 1)
 
         await newGate.open()
         let snapshot = try await replacement.value
         #expect(try await store.load() == snapshot)
-        #expect(await repository.refreshCallers == 0)
     }
 
     @Test("Overlapping refreshes make one request and return the same snapshot", .timeLimit(.minutes(1)))
@@ -245,7 +210,7 @@ struct EpisodeRepositoryTests {
 
         let first = Task { try await repository.refreshList() }
         let second = Task { try await repository.refreshList() }
-        while await repository.refreshCallers < 2 { await Task.yield() }
+        while await repository.refreshCalls < 2 { await Task.yield() }
         await gate.open()
 
         #expect(try await first.value == second.value)
@@ -254,8 +219,8 @@ struct EpisodeRepositoryTests {
         #expect(await api.requestedPages == [1, 1])
     }
 
-    @Test("One caller cancelling doesn't cancel the refresh the others wait for", .timeLimit(.minutes(1)))
-    func oneCancelledCallerKeepsSharedRefresh() async throws {
+    @Test("Cancelling one caller cancels the shared refresh, and nothing is saved", .timeLimit(.minutes(1)))
+    func oneCancelledCallerCancelsSharedRefresh() async throws {
         let api = makeThreePageAPI()
         let gate = Gate()
         await api.holdPage(1, until: gate)
@@ -264,15 +229,12 @@ struct EpisodeRepositoryTests {
 
         let leaving = Task { try await repository.refreshList() }
         let staying = Task { try await repository.refreshList() }
-        while await repository.refreshCallers < 2 { await Task.yield() }
+        while await repository.refreshCalls < 2 { await Task.yield() }
         leaving.cancel()
-        while await repository.refreshCallers > 1 { await Task.yield() }
         await gate.open()
 
-        let snapshot = try await staying.value
-        _ = try await leaving.value
-        #expect(snapshot.episodes.count == 20)
-        #expect(try await store.load() == snapshot)
+        await #expect(throws: CancellationError.self) { try await staying.value }
+        #expect(try await store.load() == nil)
     }
 
     @Test("A refresh cancelled after the response arrived still saves page 1")

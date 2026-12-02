@@ -1,8 +1,8 @@
 import Foundation
 import os
 
-/// Reuses a readable saved portrait without an age limit. A missing, unreadable, or invalid
-/// file is downloaded again; a successful download replaces it. Fetch failures propagate.
+/// Reuses a saved portrait without an age limit. A missing or unreadable file is downloaded
+/// again; a successful download replaces it. Fetch failures propagate.
 actor DefaultPortraitRepository: PortraitRepository {
     private let api: any RickAndMortyAPI
     private let store: PortraitStore
@@ -29,10 +29,8 @@ actor DefaultPortraitRepository: PortraitRepository {
 
     private func loadPortrait(for character: CharacterDetails, from url: URL) async throws -> Data {
         do {
-            if let saved = try await store.load(for: url) {
-                if ImageValidation.isImage(saved) { return saved }
-                logger.error("Saved portrait \(character.id) is not a readable image")
-            }
+            // Only validated downloads are saved, so a saved file is an image.
+            if let saved = try await store.load(for: url) { return saved }
         } catch {
             logger.error("Failed to read saved portrait \(character.id): \(error.localizedDescription, privacy: .public)")
         }

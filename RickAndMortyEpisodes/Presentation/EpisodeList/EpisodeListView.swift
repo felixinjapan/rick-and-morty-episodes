@@ -3,7 +3,6 @@ import SwiftUI
 struct EpisodeListView: View {
     let viewModel: EpisodeListViewModel
     let screens: CharacterScreens
-    @State private var viewport: CGRect = .zero
 
     var body: some View {
         NavigationStack {
@@ -60,7 +59,7 @@ struct EpisodeListView: View {
             // The footer's task loads the first page too, so it stays in the list while the
             // spinner below stands in for its own.
             EpisodeListFooter(
-                footer: viewModel.footer, isFirstPage: viewModel.isLoadingFirstPage, viewport: viewport
+                footer: viewModel.footer, isFirstPage: viewModel.isLoadingFirstPage
             ) {
                 await viewModel.loadNextPage()
             }
@@ -93,7 +92,6 @@ struct EpisodeListView: View {
             emptyStateOrFooter
         }
         .id(viewModel.listIdentity)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
         .refreshable { await viewModel.refresh() }
         .onChange(of: viewModel.refreshErrorMessage) { _, message in
             // The banner appears above the rows, where VoiceOver focus isn't.
@@ -130,11 +128,11 @@ struct EpisodeListView: View {
             SeasonHeader(season: 1, count: 11)
         }
         Section("Pagination") {
-            EpisodeListFooter(footer: .loading(page: 2), isFirstPage: false, viewport: .zero) {}
+            EpisodeListFooter(footer: .loading(page: 2), isFirstPage: false) {}
             EpisodeListFooter(
-                footer: .failed(message: RepositoryError.offline.userMessage), isFirstPage: false, viewport: .zero
+                footer: .failed(message: RepositoryError.offline.userMessage), isFirstPage: false
             ) {}
-            EpisodeListFooter(footer: .endReached(count: 51), isFirstPage: false, viewport: .zero) {}
+            EpisodeListFooter(footer: .endReached(count: 51), isFirstPage: false) {}
         }
         Section("Refresh status") {
             LastUpdatedLabel(date: date, isRefreshing: false)
