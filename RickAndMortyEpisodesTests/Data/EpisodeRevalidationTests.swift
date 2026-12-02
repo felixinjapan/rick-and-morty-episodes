@@ -87,6 +87,28 @@ struct EpisodeRevalidationTests {
         #expect(snapshot.pages == [.init(episodeCount: 20, revision: "p1-v2")])
     }
 
+    @Test("A page loaded on scroll while the refresh runs is kept", .timeLimit(.minutes(1)))
+    func pageLoadedDuringRefreshIsKept() async throws {
+        let api = await makeRevisionedThreePageAPI()
+        let store = FileEpisodeStore.makeTemporary()
+        let repository = makeRepository(api: api, store: store)
+        try await load(pages: 2, with: repository)
+        let gate = Gate()
+        await api.holdPage(2, until: gate)
+
+        let refresh = Task { try await repository.refreshList() }
+        while await api.requestedPages.count < 4 { await Task.yield() }
+        let scrolled = try await repository.loadNextPage()
+        await gate.open()
+        let snapshot = try await refresh.value
+
+        #expect(scrolled.episodes.map(\.id) == Array(1...45))
+        #expect(await api.requestedPages == [1, 2, 1, 2, 3])
+        #expect(snapshot.episodes.map(\.id) == Array(1...45))
+        #expect(snapshot.nextPage == nil)
+        #expect(try await store.load() == snapshot)
+    }
+
     @Test("A new total found on a later page restarts the list from a fresh page 1")
     func changedTotalOnLaterPageRestarts() async throws {
         let api = await makeRevisionedThreePageAPI()

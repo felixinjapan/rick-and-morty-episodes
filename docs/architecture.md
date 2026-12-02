@@ -65,7 +65,7 @@ flowchart TD
     A -- all checked --> G[Save, stamp refreshedAt]
 ```
 
-A list without page records, saved by an earlier version, is refreshed from page 1 and records pages from then on. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll.
+A list without page records, saved by an earlier version, is refreshed from page 1 and records pages from then on. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll. A page loaded on scroll while a refresh runs is kept.
 
 ## Viewing a character
 
