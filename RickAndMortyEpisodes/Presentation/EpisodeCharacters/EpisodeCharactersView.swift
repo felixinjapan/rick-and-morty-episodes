@@ -40,7 +40,11 @@ struct EpisodeCharactersView: View {
         .task(id: CastLoad(visibleIDs: visibleIDs, retryCount: retryCount)) { [visibleIDs] in
             await viewModel.loadVisibleCast(visibleIDs: visibleIDs)
         }
-        .safeAreaInset(edge: .bottom) {
+        // An overlay, not a safe-area inset: the bar must not change the list's layout. As an inset
+        // it shrank the viewport, so a failed row at the bottom edge flipped between visible (bar
+        // shown) and hidden (bar gone) forever. The fixed margin lets the last row scroll clear of it.
+        .contentMargins(.bottom, FailedCastRowsBar.reservedHeight, for: .scrollContent)
+        .overlay(alignment: .bottom) {
             if viewModel.hasFailedRows(among: visibleIDs) {
                 FailedCastRowsBar { retryCount += 1 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))

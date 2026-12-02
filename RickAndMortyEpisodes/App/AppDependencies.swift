@@ -18,15 +18,26 @@ enum AppDependencies {
                 characterMaxAge: configuration.characterMaxAge
             )
         }
+        // DEBUG-only QA hook: edge-case stubs and a network delay for manual testing.
+        if QAEdgeCaseStubs.isEnabled(arguments) {
+            return makeRepositories(
+                api: QAEdgeCaseStubs.makeAPI(), cacheDirectory: QAEdgeCaseStubs.cacheDirectory,
+                characterMaxAge: configuration.characterMaxAge
+            )
+        }
         #endif
 
         let session = URLSession.api(
             requestTimeout: configuration.requestTimeout,
             resourceTimeout: configuration.resourceTimeout
         )
+        var transport = HTTPTransport.urlSession(session)
+        #if DEBUG
+        transport = .delayed(transport, by: QAEdgeCaseStubs.networkDelay())
+        #endif
         let api = LiveRickAndMortyAPI(
             baseURL: configuration.apiBaseURL,
-            transport: .urlSession(session)
+            transport: transport
         )
 
         return makeRepositories(
