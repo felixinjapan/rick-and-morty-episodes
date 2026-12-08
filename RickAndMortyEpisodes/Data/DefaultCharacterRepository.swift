@@ -5,7 +5,7 @@ import os
 /// except for not-found responses and cancellation.
 actor DefaultCharacterRepository: CharacterRepository {
     private let api: any RickAndMortyAPI
-    private let store: FileCharacterStore
+    private let store: SwiftDataStore
     private let policy: CharacterCachePolicy
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultCharacterRepository")
@@ -13,7 +13,7 @@ actor DefaultCharacterRepository: CharacterRepository {
 
     init(
         api: any RickAndMortyAPI,
-        store: FileCharacterStore,
+        store: SwiftDataStore,
         policy: CharacterCachePolicy,
         now: @escaping @Sendable () -> Date = { .now }
     ) {
@@ -101,16 +101,13 @@ actor DefaultCharacterRepository: CharacterRepository {
             if let cached = cache[id] { saved[id] = cached } else { uncached.append(id) }
         }
         guard !uncached.isEmpty else { return saved }
-        for (id, result) in await store.load(ids: uncached) {
-            switch result {
-            case .success(let loaded?):
+        do {
+            for (id, loaded) in try await store.loadCharacters(ids: uncached) {
                 cache[id] = loaded
                 saved[id] = loaded
-            case .success(nil):
-                break
-            case .failure(let error):
-                logger.error("Failed to read saved character \(id): \(error.localizedDescription, privacy: .public)")
             }
+        } catch {
+            logger.error("Failed to read saved characters: \(error.localizedDescription, privacy: .public)")
         }
         return saved
     }
@@ -120,8 +117,10 @@ actor DefaultCharacterRepository: CharacterRepository {
         guard !characters.isEmpty else { return }
         let stored = characters.map { StoredCharacter(details: $0, savedAt: now()) }
         for character in stored { cache[character.details.id] = character }
-        for (id, error) in await store.save(stored) {
-            logger.error("Failed to save character \(id): \(error.localizedDescription, privacy: .public)")
+        do {
+            try await store.save(stored)
+        } catch {
+            logger.error("Failed to save \(stored.count) characters: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

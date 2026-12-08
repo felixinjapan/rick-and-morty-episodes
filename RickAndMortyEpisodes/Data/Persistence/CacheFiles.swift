@@ -13,17 +13,12 @@ enum CacheFiles {
         return try Data(contentsOf: url)
     }
 
-    static func load<Value: Decodable>(_ type: Value.Type, from url: URL) throws -> Value? {
-        guard let data = try read(url) else { return nil }
-        return try JSONDecoder().decode(type, from: data)
-    }
-
     static func write(_ data: Data, to url: URL) throws {
         // Background refresh needs to write while the device is locked after its first unlock.
         try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func excludeFromBackup(_ url: URL) {
+    private static func excludeFromBackup(_ url: URL) {
         var url = url
         var values = URLResourceValues()
         values.isExcludedFromBackup = true

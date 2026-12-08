@@ -52,11 +52,8 @@ enum AppDependencies {
         cacheDirectory: URL,
         characterMaxAge: TimeInterval
     ) -> Repositories {
-        let episodesFile = cacheDirectory.appending(
-            path: FileEpisodeStore.defaultFileName
-        )
-        let charactersDirectory = cacheDirectory.appending(
-            path: "characters",
+        let databaseDirectory = cacheDirectory.appending(
+            path: "database",
             directoryHint: .isDirectory
         )
         let portraitsDirectory = cacheDirectory.appending(
@@ -64,15 +61,18 @@ enum AppDependencies {
             directoryHint: .isDirectory
         )
 
+        // Shared, so both repositories use one database container.
+        let store = SwiftDataStore(directory: databaseDirectory)
+
         let episodes = DefaultEpisodeRepository(
             api: api,
-            store: FileEpisodeStore(fileURL: episodesFile)
+            store: store
         )
         return Repositories(
             episodes: episodes,
             characters: DefaultCharacterRepository(
                 api: api,
-                store: FileCharacterStore(directory: charactersDirectory),
+                store: store,
                 policy: CharacterCachePolicy(maxAge: characterMaxAge)
             ),
             portraits: DefaultPortraitRepository(
