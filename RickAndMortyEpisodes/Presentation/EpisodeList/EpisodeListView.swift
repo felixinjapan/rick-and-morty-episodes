@@ -71,9 +71,7 @@ struct EpisodeListView: View {
     private var episodeList: some View {
         List {
             if let refreshErrorMessage = viewModel.refreshErrorMessage {
-                RefreshErrorBanner(message: refreshErrorMessage) {
-                    await viewModel.refresh()
-                }
+                RefreshErrorBanner(message: refreshErrorMessage)
             }
 
             ForEach(viewModel.seasonGroups) { group in
@@ -123,7 +121,7 @@ struct EpisodeListView: View {
     let date = Date(timeIntervalSince1970: 1_385_942_400)
     List {
         Section {
-            RefreshErrorBanner(message: RepositoryError.offline.userMessage) {}
+            RefreshErrorBanner(message: RepositoryError.offline.userMessage)
         } header: {
             SeasonHeader(season: 1, count: 11)
         }
