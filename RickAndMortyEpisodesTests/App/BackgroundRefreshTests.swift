@@ -21,7 +21,7 @@ struct BackgroundRefreshTests {
         let api = makeThreePageAPI()
         let gate = Gate()
         await api.holdPage(1, until: gate)
-        let store = try await FileEpisodeStore.makeTemporary(containing: EpisodeSnapshot(
+        let store = try await SwiftDataStore.makeTemporary(containing: EpisodeSnapshot(
             episodes: (1...40).map(Episode.make), nextPage: 3, totalCount: 45, refreshedAt: fixedDate
         ))
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
@@ -36,7 +36,7 @@ struct BackgroundRefreshTests {
         #expect(scheduleCount.withLock { $0 } == 1)
         await gate.open()
         await run.value
-        let saved = try await store.load()
+        let saved = try await store.loadEpisodes()
         #expect(saved?.episodes.map(\.id) == Array(1...20))
         #expect(saved?.nextPage == 2)
     }

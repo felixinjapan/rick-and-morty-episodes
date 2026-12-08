@@ -96,33 +96,40 @@ actor Gate {
     }
 }
 
-extension FileEpisodeStore {
-    static func makeTemporary() -> FileEpisodeStore {
-        FileEpisodeStore(fileURL: TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/\(defaultFileName)"))
+extension SwiftDataStore {
+    func save(_ character: StoredCharacter) throws {
+        try save([character])
     }
 
-    static func makeTemporary(containing snapshot: EpisodeSnapshot) async throws -> FileEpisodeStore {
+    func loadCharacter(id: Int) throws -> StoredCharacter? {
+        try loadCharacters(ids: [id])[id]
+    }
+
+    static func makeTemporaryDirectory() -> URL {
+        TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/database")
+    }
+
+    static func makeTemporary() -> SwiftDataStore {
+        SwiftDataStore(directory: makeTemporaryDirectory())
+    }
+
+    static func makeTemporary(containing snapshot: EpisodeSnapshot) async throws -> SwiftDataStore {
         let store = makeTemporary()
         try await store.save(snapshot)
         return store
     }
 
-    static func makeUnwritable() throws -> FileEpisodeStore {
-        try FileEpisodeStore(fileURL: makeTemporaryBlockingFile().appending(path: defaultFileName))
-    }
-}
-
-extension FileCharacterStore {
-    func save(_ character: StoredCharacter) throws {
-        if let failure = save([character]).values.first { throw failure }
-    }
-
-    static func makeTemporary() -> FileCharacterStore {
-        FileCharacterStore(directory: TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters"))
+    /// A store whose database file holds something other than a database.
+    static func makeDamaged() throws -> SwiftDataStore {
+        let directory = makeTemporaryDirectory()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(String(repeating: "not a database ", count: 100).utf8)
+            .write(to: directory.appending(path: fileName))
+        return SwiftDataStore(directory: directory)
     }
 
-    static func makeUnwritable() throws -> FileCharacterStore {
-        try FileCharacterStore(directory: makeTemporaryBlockingFile().appending(path: "characters"))
+    static func makeUnwritable() throws -> SwiftDataStore {
+        try SwiftDataStore(directory: makeTemporaryBlockingFile().appending(path: "database"))
     }
 }
 
@@ -145,7 +152,7 @@ func makeTemporaryBlockingFile() throws -> URL {
 extension DefaultCharacterRepository {
     static func makeTemporary(
         api: any RickAndMortyAPI,
-        store: FileCharacterStore = .makeTemporary(),
+        store: SwiftDataStore = .makeTemporary(),
         maxAge: TimeInterval = 3600,
         now: @escaping @Sendable () -> Date = { fixedDate }
     ) -> DefaultCharacterRepository {

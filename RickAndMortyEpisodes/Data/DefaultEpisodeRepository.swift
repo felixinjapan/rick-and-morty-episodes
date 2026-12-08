@@ -4,7 +4,7 @@ import os
 /// Shared by the UI and the background refresh task.
 actor DefaultEpisodeRepository: EpisodeRepository {
     private let api: any RickAndMortyAPI
-    private let store: FileEpisodeStore
+    private let store: SwiftDataStore
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultEpisodeRepository")
     private var latest: EpisodeSnapshot?
@@ -16,7 +16,7 @@ actor DefaultEpisodeRepository: EpisodeRepository {
 
     init(
         api: any RickAndMortyAPI,
-        store: FileEpisodeStore,
+        store: SwiftDataStore,
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.api = api
@@ -24,13 +24,13 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         self.now = now
     }
 
-    /// Every save goes through this actor, so once the list is in memory the file can't be newer
+    /// Every save goes through this actor, so once the list is in memory the database can't be newer
     /// and isn't read again.
     func loadCurrentSnapshot() async -> EpisodeSnapshot? {
         if let latest { return latest }
         do {
-            let saved = try await store.load()
-            // A refresh or page load may have finished while the file was read; keep its newer list.
+            let saved = try await store.loadEpisodes()
+            // A refresh or page load may have finished while the database was read; keep its newer list.
             if latest == nil { latest = saved }
         } catch {
             logger.error("Failed to read episode cache: \(error.localizedDescription, privacy: .public)")

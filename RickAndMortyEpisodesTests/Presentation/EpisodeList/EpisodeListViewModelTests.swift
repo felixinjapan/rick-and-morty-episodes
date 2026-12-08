@@ -7,7 +7,7 @@ import Testing
 struct EpisodeListViewModelTests {
     private func makeViewModel(
         api: StubAPI = makeThreePageAPI(),
-        store: FileEpisodeStore = .makeTemporary(),
+        store: SwiftDataStore = .makeTemporary(),
         now: Date = fixedDate
     ) -> EpisodeListViewModel {
         // One clock for both, so a fetch made "later" is stamped later.
@@ -17,7 +17,7 @@ struct EpisodeListViewModelTests {
 
     @Test("Without a cache, pages load one at a time until the end is reached")
     func pagesUntilEnd() async throws {
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let viewModel = makeViewModel(store: store)
 
         await viewModel.start()
@@ -26,7 +26,7 @@ struct EpisodeListViewModelTests {
         await viewModel.loadNextPage()
         #expect(viewModel.episodes.count == 20)
         #expect(viewModel.footer == .loading(page: 2))
-        #expect(try await store.load() == EpisodeSnapshot(
+        #expect(try await store.loadEpisodes() == EpisodeSnapshot(
             episodes: viewModel.episodes, nextPage: 2, totalCount: 45, refreshedAt: fixedDate,
             pages: [.init(episodeCount: 20, revision: nil)]
         ))
@@ -36,7 +36,7 @@ struct EpisodeListViewModelTests {
         await viewModel.loadNextPage()
         #expect(viewModel.episodes.map(\.id) == Array(1...45))
         #expect(viewModel.footer == .endReached(count: 45))
-        #expect(try await store.load() == EpisodeSnapshot(
+        #expect(try await store.loadEpisodes() == EpisodeSnapshot(
             episodes: viewModel.episodes, nextPage: nil, totalCount: 45, refreshedAt: fixedDate,
             pages: [20, 20, 5].map { .init(episodeCount: $0, revision: nil) }
         ))
@@ -64,7 +64,7 @@ struct EpisodeListViewModelTests {
             return (page, result)
         })
         let api = StubAPI(pages: pages)
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let viewModel = makeViewModel(api: api, store: store)
         await viewModel.start()
 
@@ -75,7 +75,7 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == Array(1...pageCount))
         #expect(viewModel.episodes.map(\.id) == Array(1...(pageCount * pageSize)))
         #expect(viewModel.footer == .loading(page: pageCount + 1))
-        #expect(try await store.load()?.episodes == viewModel.episodes)
+        #expect(try await store.loadEpisodes()?.episodes == viewModel.episodes)
     }
 
     @Test("A second trigger while a page is loading is ignored", .timeLimit(.minutes(1)))
@@ -242,7 +242,7 @@ struct EpisodeListViewModelTests {
     @Test("Pull-to-refresh discards saved pages and loads page 2 again on scroll")
     func refreshRestartsPagination() async throws {
         let api = makeThreePageAPI()
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let viewModel = makeViewModel(api: api, store: store)
         await viewModel.start()
         await viewModel.loadNextPage()
@@ -253,7 +253,7 @@ struct EpisodeListViewModelTests {
 
         #expect(viewModel.episodes.map(\.id) == Array(1...20))
         #expect(viewModel.footer == .loading(page: 2))
-        #expect(try await store.load()?.episodes.map(\.id) == Array(1...20))
+        #expect(try await store.loadEpisodes()?.episodes.map(\.id) == Array(1...20))
         #expect(await api.requestedPages == [1, 2, 1])
 
         await viewModel.loadNextPage()
@@ -280,7 +280,7 @@ struct EpisodeListViewModelTests {
     @Test("A fresh background snapshot clears an earlier refresh error")
     func foregroundSnapshotClearsRefreshError() async throws {
         let api = StubAPI(pages: [1: .failure(APIError.offline)])
-        let store = try await FileEpisodeStore.makeTemporary(
+        let store = try await SwiftDataStore.makeTemporary(
             containing: EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: fixedDate)
         )
         let later = fixedDate.addingTimeInterval(60)
@@ -324,7 +324,7 @@ struct EpisodeListViewModelTests {
         let api = makeThreePageAPI()
         let gate = Gate()
         await api.holdPage(3, until: gate)
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
         let viewModel = EpisodeListViewModel(repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { fixedDate })
         await viewModel.start()
@@ -337,7 +337,7 @@ struct EpisodeListViewModelTests {
         await finalPage.value
 
         #expect(viewModel.episodes.count == 45)
-        #expect(try await store.load()?.episodes.count == 45)
+        #expect(try await store.loadEpisodes()?.episodes.count == 45)
         #expect(viewModel.lastRefreshedAt == fixedDate)
     }
 

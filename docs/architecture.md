@@ -19,7 +19,7 @@ flowchart TD
     subgraph Data
         Repos["DefaultEpisodeRepository<br/>DefaultCharacterRepository<br/>DefaultPortraitRepository<br/>(actors)"]
         Net["Networking<br/>RickAndMortyAPI · URLSession"]
-        Store["Persistence<br/>JSON files"]
+        Store["Persistence<br/>SwiftData · portrait files"]
     end
 
     Root --> VM
@@ -42,11 +42,12 @@ Rules that decide when to ask again are small, pure types, so they are tested wi
 | Decision | Rationale and trade-off |
 |---|---|
 | Revalidate loaded pages with their ETags | An unchanged page costs a 304 with no body, so a refresh keeps the saved list for a few small requests, which fits the background refresh budget. Revisions are saved with the list, so they match the data on disk and survive a relaunch. |
-| Persist episodes as a JSON snapshot and character details as individual JSON files | The episode list is small and read as a whole. Per-character files let the app save a character without rewriting the rest of the cache. Actors serialize access to the stores. |
+| Persist episodes and character details with SwiftData, and portraits as files | One database gives transactional saves, and a save writes only the rows that changed. `@Model` classes stay inside `SwiftDataStore`, which maps them to domain values, so views and view models don't use `@Query`. The database is only a cache: one that is readable but won't open, because it is damaged or can't be migrated, is replaced, so there is no migration plan. The store can't tell those from a passing failure, such as a full disk, which would also lose the cache. The trade-off is that SwiftData is slower than writing a small file, and one damaged database loses every saved record, not just one. Portraits are image bytes read by URL, so they stay as files. |
+| `SwiftDataStore` is a plain actor with a new `ModelContext` per call, not `@ModelActor` | `@ModelActor` needs its container up front. Here the database opens on first use, off the main thread, and a failure to open reaches the caller, which carries on without a cache. |
 | Load character details in chunks: 20, then 80, then 80 at a time | The first request is small so the first screen fills quickly, and the next 80 follow at once. Later chunks start when a visible row is 80% through the loaded chunk. A request holds at most 80 IDs, so the URL and response stay small for any cast, and a short cast needs one or two requests. A jump loads the chunk around its destination, not the chunks in between. Later viewports wait 200 ms so a fling can skip rows. Portraits stay lazy: only rows near the viewport start a download. |
 | Schedule background refresh and check freshness in the foreground | iOS decides whether the background task runs. Checking freshness on launch and return gives the app another chance to refresh while cached episodes stay visible. |
 | Pull to refresh on the episode list only | Character details rarely change. Saved details expire after 30 days, so a character's episode count catches up with new episodes, and they are fetched again the next time they are opened. After a failure, the detail screen offers Retry, and the episode's character list falls back to saved details, retries portraits after 30 seconds, and shows a Retry bar while any visible row has failed, so recovery doesn't depend on scrolling. Character requests skip the iOS HTTP cache, which the API allows to answer for 90 days, so an expired detail is fetched from the server. A forced refresh there would need a cache bypass and its own "last updated" label. |
-| No use-case layer, no SwiftData | Each screen calls one repository method, so a use case would only forward the call. Episodes and characters are small and read whole or by ID, so JSON files behind actor stores cover offline use without a database schema or migrations. Revisit both if a screen needs to combine several repositories or query the cache. |
+| No use-case layer | Each screen calls one repository method, so a use case would only forward the call. Revisit if a screen needs to combine several repositories. |
 | Export through the share sheet, writing the file only when a destination is picked | The export button is a `ShareLink`, so it behaves like the share control users expect and saves nothing by itself. `CharacterExportFile` is `Transferable` and writes the small text file to the temporary folder when the user chooses Save to Files, AirDrop or another app. |
 
 ## Episode refresh
@@ -83,7 +84,7 @@ flowchart TD
     C -- yes --> R1[Return saved details, no request]
     B -- no --> F[Fetch from API]
     C -- no --> F
-    F -- success --> S[Save file, return details]
+    F -- success --> S[Save, return details]
     F -- "404 not found" --> E[Show error]
     F -- Cancelled --> X[Propagate cancellation]
     F -- "other failure<br/>(offline, timeout, server)" --> G{Saved details?}
@@ -97,7 +98,7 @@ Callers asking for the same portrait at once share one download. At capacity, th
 
 ## Concurrency map
 
-The project uses Swift 6 with complete strict concurrency checking and explicit actor isolation. UI state lives on the main actor. Repository and file-store actors serialize access to their state.
+The project uses Swift 6 with complete strict concurrency checking and explicit actor isolation. UI state lives on the main actor. Repository and store actors serialize access to their state.
 
 ```mermaid
 flowchart TD
@@ -113,8 +114,7 @@ flowchart TD
         EpRepo[DefaultEpisodeRepository]
         ChRepo[DefaultCharacterRepository]
         PortRepo[DefaultPortraitRepository]
-        EpStore[FileEpisodeStore]
-        ChStore[FileCharacterStore]
+        DataStore[SwiftDataStore]
         Portraits[PortraitStore]
     end
 
@@ -140,14 +140,14 @@ flowchart TD
     BG -- await --> EpRepo
     Loader -- "portrait bytes" --> PortRepo
     EpRepo --> API
-    EpRepo --> EpStore
+    EpRepo --> DataStore
     ChRepo --> API
-    ChRepo --> ChStore
+    ChRepo --> DataStore
     PortRepo --> API
     PortRepo --> Portraits
 ```
 
-- The UI and the background task share the `DefaultEpisodeRepository` actor. Overlapping refresh calls share one request; cancelling any caller cancels it, and the next call starts a new one. The file store writes snapshots one at a time.
+- The UI and the background task share the `DefaultEpisodeRepository` actor. Overlapping refresh calls share one request; cancelling any caller cancels it, and the next call starts a new one. The store runs one call at a time, so saves don't overlap.
 - **Paging starts when the footer row is created.** `List` builds the footer as it nears the screen, and its `.task(id: page)` asks for the next page. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced.
 - **Refresh errors leave the footer alone.** A failed pull-to-refresh or stale check with rows on screen sets a separate message and the cached list stays usable. A cancelled request shows nothing.
 

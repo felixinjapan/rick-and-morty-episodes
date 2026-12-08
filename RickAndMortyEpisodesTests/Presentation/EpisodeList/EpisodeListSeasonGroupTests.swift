@@ -6,7 +6,7 @@ import Testing
 @Suite("Episode list grouping", TemporaryTestDirectory())
 struct EpisodeListSeasonGroupTests {
     private func makeViewModel(
-        api: StubAPI = makeThreePageAPI(), store: FileEpisodeStore = .makeTemporary()
+        api: StubAPI = makeThreePageAPI(), store: SwiftDataStore = .makeTemporary()
     ) -> EpisodeListViewModel {
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
         return EpisodeListViewModel(repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { fixedDate })

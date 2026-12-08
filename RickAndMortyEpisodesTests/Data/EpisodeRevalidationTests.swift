@@ -8,7 +8,7 @@ import Testing
 struct EpisodeRevalidationTests {
     private let clock = OSAllocatedUnfairLock(initialState: fixedDate)
 
-    private func makeRepository(api: StubAPI, store: FileEpisodeStore) -> DefaultEpisodeRepository {
+    private func makeRepository(api: StubAPI, store: SwiftDataStore) -> DefaultEpisodeRepository {
         let clock = clock
         return DefaultEpisodeRepository(api: api, store: store, now: { clock.withLock { $0 } })
     }
@@ -24,7 +24,7 @@ struct EpisodeRevalidationTests {
     @Test("Unchanged pages keep every loaded episode and update the refresh time")
     func unchangedKeepsEveryPage() async throws {
         let api = await makeRevisionedThreePageAPI()
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let repository = makeRepository(api: api, store: store)
         try await load(pages: 3, with: repository)
         advanceClock()
@@ -36,7 +36,7 @@ struct EpisodeRevalidationTests {
         #expect(snapshot.episodes.map(\.id) == Array(1...45))
         #expect(snapshot.nextPage == nil)
         #expect(snapshot.refreshedAt == fixedDate.addingTimeInterval(60))
-        #expect(try await store.load() == snapshot)
+        #expect(try await store.loadEpisodes() == snapshot)
     }
 
     @Test("Only the loaded pages are checked, and scrolling continues after them")
@@ -90,7 +90,7 @@ struct EpisodeRevalidationTests {
     @Test("A page loaded on scroll while the refresh runs is kept", .timeLimit(.minutes(1)))
     func pageLoadedDuringRefreshIsKept() async throws {
         let api = await makeRevisionedThreePageAPI()
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let repository = makeRepository(api: api, store: store)
         try await load(pages: 2, with: repository)
         let gate = Gate()
@@ -106,7 +106,7 @@ struct EpisodeRevalidationTests {
         #expect(await api.requestedPages == [1, 2, 1, 2, 3])
         #expect(snapshot.episodes.map(\.id) == Array(1...45))
         #expect(snapshot.nextPage == nil)
-        #expect(try await store.load() == snapshot)
+        #expect(try await store.loadEpisodes() == snapshot)
     }
 
     @Test("A new total found on a later page restarts the list from a fresh page 1")
@@ -131,17 +131,17 @@ struct EpisodeRevalidationTests {
     @Test("A failed check saves nothing, so the saved list and its time stay")
     func failedCheckKeepsSavedList() async throws {
         let api = await makeRevisionedThreePageAPI()
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let repository = makeRepository(api: api, store: store)
         try await load(pages: 3, with: repository)
-        let saved = try await store.load()
+        let saved = try await store.loadEpisodes()
         await api.setPage(2, .failure(APIError.http(statusCode: 500)))
         advanceClock()
 
         await #expect(throws: RepositoryError.serverUnavailable) {
             try await repository.refreshList()
         }
-        #expect(try await store.load() == saved)
+        #expect(try await store.loadEpisodes() == saved)
         #expect(await repository.loadCurrentSnapshot() == saved)
         #expect(saved?.refreshedAt == fixedDate)
     }
@@ -149,7 +149,7 @@ struct EpisodeRevalidationTests {
     @Test("Revisions are saved, so a new process, like the background task, can check the pages")
     func revisionsSurviveRelaunch() async throws {
         let api = await makeRevisionedThreePageAPI()
-        let store = FileEpisodeStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         try await load(pages: 3, with: makeRepository(api: api, store: store))
 
         let snapshot = try await makeRepository(api: api, store: store).refreshList()
@@ -162,7 +162,7 @@ struct EpisodeRevalidationTests {
     func listWithoutPageRecords() async throws {
         let api = await makeRevisionedThreePageAPI()
         let saved = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)
-        let repository = makeRepository(api: api, store: try await FileEpisodeStore.makeTemporary(containing: saved))
+        let repository = makeRepository(api: api, store: try await SwiftDataStore.makeTemporary(containing: saved))
 
         let snapshot = try await repository.refreshList()
 

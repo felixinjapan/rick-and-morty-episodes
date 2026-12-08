@@ -39,7 +39,7 @@ struct CharacterRepositoryTests {
 
     @Test("A character opened in an earlier session is read from disk, with no request")
     func savedAcrossSessions() async throws {
-        let store = FileCharacterStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         let first = DefaultCharacterRepository.makeTemporary(
             api: StubAPI(characters: [1: .success(.rick)]), store: store
         )
@@ -68,7 +68,7 @@ struct CharacterRepositoryTests {
             id: 2, name: "Morty Smith", status: .alive, species: "Human",
             originName: "Earth (C-137)", episodeCount: 1, imageURL: nil
         )
-        let store = FileCharacterStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
         let api = StubAPI(characters: [2: .success(morty)])
         let repository = DefaultCharacterRepository.makeTemporary(api: api, store: store)
@@ -76,14 +76,14 @@ struct CharacterRepositoryTests {
         #expect(await repository.characters(ids: [1, 2, 2, 99999]) == [1: .rick, 2: morty])
         #expect(await api.requestedCharacterBatches == [[2, 99999]])
         #expect(await api.requestedCharacters.isEmpty)
-        #expect(try await store.load(id: 2)?.details == morty)
+        #expect(try await store.loadCharacter(id: 2)?.details == morty)
         #expect(await repository.characters(ids: [1, 2]) == [1: .rick, 2: morty])
         #expect(await api.requestedCharacterBatches == [[2, 99999]])
     }
 
     @Test("A rate-limited episode batch still returns out of date saved details")
     func rateLimitedEpisodeBatch() async throws {
-        let store = FileCharacterStore.makeTemporary()
+        let store = SwiftDataStore.makeTemporary()
         try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
         let api = StubAPI(characters: [1: .failure(APIError.http(statusCode: 429))])
         let repository = DefaultCharacterRepository.makeTemporary(
@@ -157,13 +157,10 @@ struct CharacterRepositoryTests {
         #expect(await api.requestedCharacters == [1])
     }
 
-    @Test("An unreadable saved file is treated as not saved")
-    func corruptFile() async throws {
-        let directory = TemporaryTestDirectory.current.appending(path: "\(UUID().uuidString)/characters")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: directory.appending(path: "1.json"))
+    @Test("A damaged database is treated as nothing saved")
+    func damagedDatabase() async throws {
         let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(api: api, store: FileCharacterStore(directory: directory))
+        let repository = DefaultCharacterRepository.makeTemporary(api: api, store: try .makeDamaged())
 
         #expect(try await repository.character(id: 1) == .rick)
         #expect(await api.requestedCharacters == [1])
