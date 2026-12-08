@@ -117,7 +117,7 @@ final class EpisodeListViewModel {
     // MARK: - Paging
 
     func loadNextPage() async {
-        guard !isLoadingPage, nextPage != nil else { return }
+        guard !isLoadingPage, let requestedPage = nextPage else { return }
         isLoadingPage = true
         loadFailure = nil
         let generation = listGeneration
@@ -127,7 +127,14 @@ final class EpisodeListViewModel {
         // cancel the request. The result belongs to the view model, not the view.
         let result = await Task { try await repository.loadNextPage() }.result
 
-        guard generation == listGeneration else { return }
+        guard generation == listGeneration else {
+            // A refresh replaced the list while this page loaded. If the new list still waits for the
+            // same page, the footer's task won't run again, so ask for it here.
+            if !isLoadingPage, loadFailure == nil, nextPage == requestedPage {
+                await loadNextPage()
+            }
+            return
+        }
 
         switch result {
         case .success(let list):

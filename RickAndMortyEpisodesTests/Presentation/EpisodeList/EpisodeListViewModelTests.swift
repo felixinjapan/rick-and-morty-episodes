@@ -261,6 +261,27 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [1, 2, 1, 2])
     }
 
+    @Test("A page dropped by a refresh is requested again when the footer still waits for it", .timeLimit(.minutes(1)))
+    func pageDroppedByRefreshIsRequestedAgain() async {
+        let api = await makeRevisionedThreePageAPI()
+        let viewModel = makeViewModel(api: api)
+        await viewModel.start()
+        await viewModel.loadNextPage()
+        let gate = Gate()
+        await api.holdPage(2, until: gate)
+
+        let page = Task { await viewModel.loadNextPage() }
+        while !(await api.requestedPages.contains(2)) { await Task.yield() }
+        // Page 1 is unchanged, so the footer still shows page 2 and its task doesn't run again.
+        await viewModel.refresh()
+        await gate.open()
+        await page.value
+
+        #expect(viewModel.episodes.map(\.id) == Array(1...40))
+        #expect(viewModel.footer == .loading(page: 3))
+        #expect(await api.requestedPages == [1, 2, 1, 2])
+    }
+
     @Test("Pull-to-refresh keeps the loaded rows when the server says no page changed")
     func refreshKeepsUnchangedPages() async throws {
         let api = await makeRevisionedThreePageAPI()

@@ -148,7 +148,7 @@ flowchart TD
 ```
 
 - The UI and the background task share the `DefaultEpisodeRepository` actor. Overlapping refresh calls share one request; cancelling any caller cancels it, and the next call starts a new one. The store runs one call at a time, so saves don't overlap.
-- **Paging starts when the footer row is created.** `List` builds the footer as it nears the screen, and its `.task(id: page)` asks for the next page. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced.
+- **Paging starts when the footer row is created.** `List` builds the footer as it nears the screen, and its `.task(id: page)` asks for the next page. `loadNextPage()` lets a request already sent finish when the footer scrolls away. A generation counter drops results for a list that a refresh has replaced. If the new list still waits for the same page, the view model requests it again.
 - **Refresh errors leave the footer alone.** A failed pull-to-refresh or stale check with rows on screen sets a separate message and the cached list stays usable. A cancelled request shows nothing.
 
 ## Background refresh
