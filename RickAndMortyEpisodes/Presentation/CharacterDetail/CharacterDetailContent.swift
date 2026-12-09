@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct CharacterDetailContent: View {
-    let character: CharacterDetails
+    let id: Int
+    /// `nil` while loading: placeholders hold the layout, as in a loading cast row.
+    let character: CharacterDetails?
     let portraitPhase: CharacterPortraitPhase
 
     var body: some View {
@@ -14,25 +16,11 @@ struct CharacterDetailContent: View {
     private var profileSection: some View {
         Section {
             VStack(spacing: 16) {
-                CharacterPortraitContent(name: character.name, size: 200, phase: portraitPhase)
-                Text(character.name)
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("characterDetail.name")
-                HStack(spacing: 6) {
-                    // Only the dot carries the color: system green and red are too light to
-                    // read as 15 pt text on white, and the label already names the status.
-                    Image(systemName: "circle.fill")
-                        .font(.caption2)
-                        .imageScale(.small)
-                        .foregroundStyle(character.status.color)
-                        .accessibilityHidden(true)
-                    Text(character.status.title)
+                if let character {
+                    profile(character)
+                } else {
+                    placeholderProfile
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("characterDetail.status")
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -40,18 +28,63 @@ struct CharacterDetailContent: View {
         }
     }
 
+    @ViewBuilder
+    private func profile(_ character: CharacterDetails) -> some View {
+        CharacterPortraitContent(name: character.name, size: 200, phase: portraitPhase)
+        Text(character.name)
+            .font(.title2.bold())
+            .multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("characterDetail.name")
+        HStack(spacing: 6) {
+            // Only the dot carries the color: system green and red are too light to
+            // read as 15 pt text on white, and the label already names the status.
+            Image(systemName: "circle.fill")
+                .font(.caption2)
+                .imageScale(.small)
+                .foregroundStyle(character.status.color)
+                .accessibilityHidden(true)
+            Text(character.status.title)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("characterDetail.status")
+    }
+
+    @ViewBuilder
+    private var placeholderProfile: some View {
+        Image(systemName: "person.crop.square.fill")
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(.tertiary)
+            .frame(width: 200, height: 200)
+        Text(verbatim: "Character name")
+            .font(.title2.bold())
+            .redacted(reason: .placeholder)
+        Text(.characterTitle(id))
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
+    }
+
     private var detailsSection: some View {
         Section(.characterDetailDetails) {
-            detailRow(.characterDetailSpecies, value: Text(character.species))
-            detailRow(.characterDetailOrigin, value: Text(character.originName))
-            detailRow(.characterDetailAppearsIn, value: Text(.characterDetailEpisodeCount(character.episodeCount)))
-                .accessibilityIdentifier("characterDetail.episodeCount")
+            detailRow(.characterDetailSpecies, value: character.map { Text($0.species) })
+            detailRow(.characterDetailOrigin, value: character.map { Text($0.originName) })
+            detailRow(
+                .characterDetailAppearsIn,
+                value: character.map { Text(.characterDetailEpisodeCount($0.episodeCount)) }
+            )
+            .accessibilityIdentifier("characterDetail.episodeCount")
         }
     }
 
-    private func detailRow(_ title: LocalizedStringResource, value: Text) -> some View {
+    private func detailRow(_ title: LocalizedStringResource, value: Text?) -> some View {
         LabeledContent {
-            value.foregroundStyle(.primary)
+            if let value {
+                value.foregroundStyle(.primary)
+            } else {
+                Text(verbatim: "Placeholder").redacted(reason: .placeholder)
+            }
         } label: {
             Text(title)
         }

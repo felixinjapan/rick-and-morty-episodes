@@ -362,7 +362,7 @@
       }
     },
     "episodeList.loading" : {
-      "comment" : "VoiceOver label for the spinner shown while the first page of episodes loads",
+      "comment" : "VoiceOver label for the placeholder rows shown while the first page of episodes loads",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -374,7 +374,7 @@
       }
     },
     "episodeList.loadingMore" : {
-      "comment" : "VoiceOver label for the spinner that loads the next page",
+      "comment" : "VoiceOver label for the placeholder rows shown while the next page loads",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

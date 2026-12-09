@@ -41,9 +41,11 @@ struct CharacterDetailView: View {
     private var content: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView()
+            CharacterDetailContent(id: viewModel.characterID, character: nil, portraitPhase: .loading)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(.characterDetailLoading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityValue(Text(.characterTitle(viewModel.characterID)))
+                .accessibilityIdentifier("characterDetail.loading")
         case .failed(let message):
             ContentUnavailableView {
                 Label(.characterDetailLoadErrorTitle, systemImage: "exclamationmark.triangle")
@@ -56,7 +58,9 @@ struct CharacterDetailView: View {
                     .accessibilityIdentifier("characterDetail.retry")
             }
         case .loaded(let character):
-            CharacterDetailContent(character: character, portraitPhase: viewModel.portraitPhase)
+            CharacterDetailContent(
+                id: viewModel.characterID, character: character, portraitPhase: viewModel.portraitPhase
+            )
                 .task { await viewModel.loadPortrait() }
         }
     }
@@ -73,6 +77,7 @@ struct CharacterDetailView: View {
 
 #Preview("Character content") {
     CharacterDetailContent(
+        id: PreviewData.character.id,
         character: PreviewData.character,
         portraitPhase: UIImage(data: RecordedResponses.portrait)?.cgImage.map(CharacterPortraitPhase.loaded) ?? .failed
     )

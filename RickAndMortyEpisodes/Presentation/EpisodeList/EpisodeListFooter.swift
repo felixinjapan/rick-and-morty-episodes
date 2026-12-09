@@ -2,24 +2,14 @@ import SwiftUI
 
 struct EpisodeListFooter: View {
     let footer: EpisodeListViewModel.Footer
-    /// The screen shows its own spinner, so this one only has to keep the page request alive.
-    let isFirstPage: Bool
     let loadNextPage: () async -> Void
 
     var body: some View {
         Group {
             switch footer {
-            case .none:
+            // The list shows placeholder rows while a page loads.
+            case .none, .loading:
                 EmptyView()
-            case .loading(let page):
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .opacity(isFirstPage ? 0 : 1)
-                    .accessibilityHidden(isFirstPage)
-                    .accessibilityLabel(.episodeListLoadingMore)
-                    // List creates the footer row as it nears the screen, so this starts the next
-                    // page before the user reaches the bottom.
-                    .task(id: page) { await loadNextPage() }
             case .failed(let message):
                 VStack(spacing: 8) {
                     Text(message)
