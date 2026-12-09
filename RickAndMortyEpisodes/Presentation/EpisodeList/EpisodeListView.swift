@@ -1,6 +1,11 @@
 import SwiftUI
 
 struct EpisodeListView: View {
+    /// Stands in for an episode in the redacted rows shown while a page loads.
+    private static let placeholderEpisode = Episode(
+        id: 0, name: "Episode name", airDate: nil, code: "S00E00", characterIDs: []
+    )
+
     let viewModel: EpisodeListViewModel
     let screens: CharacterScreens
 
@@ -43,7 +48,7 @@ struct EpisodeListView: View {
     }
 
     /// The list's last row: the empty state when the catalogue has no episodes, otherwise the
-    /// pagination footer.
+    /// pagination footer. A loading page shows placeholder rows instead.
     @ViewBuilder
     private var emptyStateOrFooter: some View {
         if viewModel.isCatalogueEmpty {
@@ -55,15 +60,22 @@ struct EpisodeListView: View {
             }
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("episodeList.empty")
+        } else if case .loading(let page) = viewModel.footer {
+            // List creates these rows as they near the screen, so this starts the next page before
+            // the user reaches the bottom.
+            ForEach(0..<8, id: \.self) { row in
+                EpisodeRow(episode: Self.placeholderEpisode)
+                    .redacted(reason: .placeholder)
+                    // VoiceOver reads one loading label instead of every placeholder.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(viewModel.isLoadingFirstPage ? .episodeListLoading : .episodeListLoadingMore)
+                    .accessibilityHidden(row > 0)
+                    .task(id: page) { await viewModel.loadNextPage() }
+            }
         } else {
-            // The footer's task loads the first page too, so it stays in the list while the
-            // spinner below stands in for its own.
-            EpisodeListFooter(
-                footer: viewModel.footer, isFirstPage: viewModel.isLoadingFirstPage
-            ) {
+            EpisodeListFooter(footer: viewModel.footer) {
                 await viewModel.loadNextPage()
             }
-            .listRowBackground(viewModel.isLoadingFirstPage ? Color.clear : nil)
             .id(viewModel.episodes.last?.id)
         }
     }
@@ -71,9 +83,7 @@ struct EpisodeListView: View {
     private var episodeList: some View {
         List {
             if let refreshErrorMessage = viewModel.refreshErrorMessage {
-                RefreshErrorBanner(message: refreshErrorMessage) {
-                    await viewModel.refresh()
-                }
+                RefreshErrorBanner(message: refreshErrorMessage)
             }
 
             ForEach(viewModel.seasonGroups) { group in
@@ -100,13 +110,6 @@ struct EpisodeListView: View {
                 "\(String(localized: .episodeListRefreshErrorTitle)). \(message)"
             ).post()
         }
-        .overlay {
-            if viewModel.isLoadingFirstPage {
-                ProgressView()
-                    .controlSize(.large)
-                    .accessibilityLabel(.episodeListLoading)
-            }
-        }
     }
 }
 
@@ -123,16 +126,13 @@ struct EpisodeListView: View {
     let date = Date(timeIntervalSince1970: 1_385_942_400)
     List {
         Section {
-            RefreshErrorBanner(message: RepositoryError.offline.userMessage) {}
+            RefreshErrorBanner(message: RepositoryError.offline.userMessage)
         } header: {
             SeasonHeader(season: 1, count: 11)
         }
         Section("Pagination") {
-            EpisodeListFooter(footer: .loading(page: 2), isFirstPage: false) {}
-            EpisodeListFooter(
-                footer: .failed(message: RepositoryError.offline.userMessage), isFirstPage: false
-            ) {}
-            EpisodeListFooter(footer: .endReached(count: 51), isFirstPage: false) {}
+            EpisodeListFooter(footer: .failed(message: RepositoryError.offline.userMessage)) {}
+            EpisodeListFooter(footer: .endReached(count: 51)) {}
         }
         Section("Refresh status") {
             LastUpdatedLabel(date: date, isRefreshing: false)

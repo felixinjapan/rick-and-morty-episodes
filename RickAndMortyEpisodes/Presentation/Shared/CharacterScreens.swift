@@ -23,7 +23,7 @@ extension CharacterScreens {
             },
             makeDetail: { route, resolveCharacter in
                 CharacterDetailViewModel(
-                    character: route.character, loadThumbnail: detailPortraits, exporter: exporter,
+                    characterID: route.id, character: route.character, loadThumbnail: detailPortraits, exporter: exporter,
                     resolveCharacter: resolveCharacter
                 )
             }
