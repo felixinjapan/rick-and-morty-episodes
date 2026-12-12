@@ -2,7 +2,6 @@ import Foundation
 
 struct EpisodePageDTO: Decodable, Sendable {
     struct Info: Decodable, Sendable {
-        /// How many episodes exist in all, across every page.
         let count: Int
         let next: String?
     }

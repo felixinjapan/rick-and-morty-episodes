@@ -18,7 +18,6 @@ actor SwiftDataStore {
         self.directory = directory
     }
 
-    /// The saved list, or `nil` if there is none. Throws if the database can't be opened or read.
     func loadEpisodes() throws -> EpisodeSnapshot? {
         try withContext { context in
             guard let list = try context.fetch(FetchDescriptor<CachedEpisodeSnapshot>()).first else { return nil }
@@ -32,8 +31,8 @@ actor SwiftDataStore {
         }
     }
 
-    /// Replaces the saved list in one transaction. Only rows that differ are written, so appending
-    /// a page doesn't rewrite the pages before it.
+    /// Replaces the saved list in one transaction.
+    /// Only rows that differ are written, so appending a page doesn't rewrite the pages before it.
     func save(_ snapshot: EpisodeSnapshot) throws {
         try withContext { context in
             if let list = try context.fetch(FetchDescriptor<CachedEpisodeSnapshot>()).first {
@@ -47,14 +46,13 @@ actor SwiftDataStore {
         }
     }
 
-    /// The saved characters among `ids`, keyed by ID.
     func loadCharacters(ids: [Int]) throws -> [Int: StoredCharacter] {
         try withContext { context in
             try records(ids: ids, in: context).mapValues { $0.toDomain() }
         }
     }
 
-    /// Adds the characters, updating any saved with the same ID. The last of a repeated ID wins.
+    /// The last of a repeated ID wins.
     func save(_ characters: [StoredCharacter]) throws {
         let latest = Dictionary(characters.map { ($0.details.id, $0) }, uniquingKeysWith: { _, last in last })
         try withContext { context in
@@ -116,8 +114,8 @@ actor SwiftDataStore {
         return container
     }
 
-    /// The data can be downloaded again, so a database that is damaged or can't be migrated is
-    /// replaced. One that can't even be read, as before the first unlock, is kept.
+    /// The data can be downloaded again, so a database that is damaged or can't be migrated is replaced.
+    /// One that can't even be read, as before the first unlock, is kept.
     private func openContainer() throws -> ModelContainer {
         try CacheFiles.prepareDirectory(directory)
         let url = directory.appending(path: Self.fileName)

@@ -397,7 +397,6 @@ struct EpisodeListViewModelTests {
         await viewModel.refreshIfNeeded()
         #expect(viewModel.listIdentity == 0)
 
-        // Back after two hours, the fresh page 1 replaces the 40 loaded rows.
         currentDate = fixedDate.addingTimeInterval(7200)
         await viewModel.refreshIfNeeded()
         #expect(viewModel.episodes.count == 20)

@@ -5,5 +5,5 @@ enum PortraitResult: Sendable {
     case unavailable
 }
 
-/// Loads a display-sized portrait, or returns `nil` if the load was cancelled.
+/// Returns `nil` if the load was cancelled.
 typealias LoadThumbnail = @Sendable (CharacterDetails) async -> PortraitResult?

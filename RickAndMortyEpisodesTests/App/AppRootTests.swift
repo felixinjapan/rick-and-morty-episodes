@@ -17,8 +17,6 @@ struct AppRootTests {
         )
     }
 
-    /// The background task and the screens share one repository, as in the app; the task refreshes
-    /// with `refreshList()`.
     private func makeRepository(initial: EpisodeSnapshot) async throws -> (DefaultEpisodeRepository, StubAPI) {
         let store = try await SwiftDataStore.makeTemporary(containing: initial)
         let api = StubAPI(pages: [1: .success(.make(ids: 2...2, hasNextPage: false, totalCount: 1))])

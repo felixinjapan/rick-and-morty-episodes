@@ -1,8 +1,9 @@
 import Foundation
 import os
 
-/// Reuses a saved portrait without an age limit. A missing or unreadable file is downloaded
-/// again; a successful download replaces it. Fetch failures propagate.
+/// Reuses a saved portrait without an age limit.
+/// A missing or unreadable file is downloaded again; a successful download replaces it.
+/// Fetch failures propagate.
 actor DefaultPortraitRepository: PortraitRepository {
     private let api: any RickAndMortyAPI
     private let store: PortraitStore

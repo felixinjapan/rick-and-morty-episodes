@@ -1,7 +1,6 @@
 import Foundation
 import ImageIO
 
-/// Turns saved or downloaded portrait bytes into display-sized images.
 struct PortraitLoader {
     private let repository: any PortraitRepository
     private let maxPixelSize: Int

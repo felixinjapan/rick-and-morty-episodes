@@ -7,7 +7,6 @@ struct CharacterScreens {
 }
 
 extension CharacterScreens {
-    /// The character screens wire their own view models, so the app root only passes repositories in.
     init(
         characters: any CharacterRepository, portraits: any PortraitRepository,
         exporter: @escaping ExportCharacter

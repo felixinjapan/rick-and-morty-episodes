@@ -1,12 +1,8 @@
 import XCTest
 
-/// Runs the system accessibility audit on each screen. The checks are the ones that give the same
-/// answer every run: element descriptions, traits, hit regions and element detection.
-///
-/// Contrast, clipping and Dynamic Type are left out on purpose. The audit reports text drawn with a
-/// transparent `primary` as failing contrast although it measures about 8:1, calls text inside a
-/// scroll view clipped, and flags the system's own tint and toolbar text. Those three were checked
-/// by eye at the largest accessibility text size instead.
+/// Audits only the checks that give the same answer every run.
+/// Contrast, clipping and Dynamic Type are left out because the audit reports false positives for
+/// them; they were checked by eye at the largest accessibility text size.
 @MainActor
 final class AccessibilityAuditUITests: XCTestCase {
     private var app: XCUIApplication!

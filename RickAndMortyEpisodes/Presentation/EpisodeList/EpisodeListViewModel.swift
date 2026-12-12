@@ -24,9 +24,9 @@ final class EpisodeListViewModel {
     var lastRefreshedAt: Date? { snapshot?.refreshedAt }
     var isRefreshing: Bool { activeRefreshCount > 0 }
     private(set) var refreshErrorMessage: String?
-    /// Changes when returning to the app replaced loaded rows with a shorter list. The view uses it
-    /// as the list's `.id`, so SwiftUI rebuilds the list from the top instead of landing mid-list.
-    /// Page loads and pull-to-refresh don't change it.
+    /// The list's `.id`.
+    /// Changes when returning to the app replaced loaded rows with a shorter list, so SwiftUI
+    /// rebuilds it from the top instead of landing mid-list.
     private(set) var listIdentity = 0
 
     private struct LoadFailure {
@@ -40,8 +40,7 @@ final class EpisodeListViewModel {
     private var hasStarted = false
     private var hasCheckedCache = false
     private var activeRefreshCount = 0
-    /// Incremented whenever the whole list is replaced. A page request that started earlier ignores
-    /// its outcome: its error or "finished" belongs to the old list.
+    /// Incremented whenever the list is replaced, so an older page request can ignore its outcome.
     private var listGeneration = 0
 
     private let repository: any EpisodeRepository
@@ -124,12 +123,13 @@ final class EpisodeListViewModel {
         let repository = self.repository
 
         // Its own task, so scrolling the footer away (which cancels the view's `.task`) doesn't
-        // cancel the request. The result belongs to the view model, not the view.
+        // cancel the request.
         let result = await Task { try await repository.loadNextPage() }.result
 
         guard generation == listGeneration else {
-            // A refresh replaced the list while this page loaded. If the new list still waits for the
-            // same page, the footer's task won't run again, so ask for it here.
+            // A refresh replaced the list while this page loaded.
+            // If the new list still waits for the same page, the footer's task won't run again, so
+            // ask for it here.
             if !isLoadingPage, loadFailure == nil, nextPage == requestedPage {
                 await loadNextPage()
             }

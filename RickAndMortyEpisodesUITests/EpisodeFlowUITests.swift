@@ -174,8 +174,7 @@ final class EpisodeFlowUITests: XCTestCase {
         return query.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// The system share sheet. `activityCollectionView` is UIKit's own identifier, not the
-    /// app's, so if an iOS update renames it, this is the one place to change.
+    /// `activityCollectionView` is UIKit's identifier, so an iOS update may rename it.
     private var shareSheet: XCUIElement {
         app.collectionViews["activityCollectionView"]
     }

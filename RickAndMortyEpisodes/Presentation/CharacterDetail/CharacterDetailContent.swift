@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CharacterDetailContent: View {
     let id: Int
-    /// `nil` while loading: placeholders hold the layout, as in a loading cast row.
+    /// `nil` while loading.
     let character: CharacterDetails?
     let portraitPhase: CharacterPortraitPhase
 

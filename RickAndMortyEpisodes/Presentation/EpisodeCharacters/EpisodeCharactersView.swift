@@ -7,8 +7,7 @@ struct EpisodeCharactersView: View {
     @State private var lazyViewModel: LazyValue<EpisodeCharactersViewModel>
     @State private var visibleIDs: Set<Int> = []
     @State private var viewport: CGRect = .zero
-    /// Bumped by Retry: it changes the loading task's identity, so the visible rows load again
-    /// even though they haven't changed.
+    /// Part of the loading task's identity, so Retry reloads the same visible rows.
     @State private var retryCount = 0
 
     private struct CastLoad: Equatable {
@@ -40,9 +39,8 @@ struct EpisodeCharactersView: View {
         .task(id: CastLoad(visibleIDs: visibleIDs, retryCount: retryCount)) { [visibleIDs] in
             await viewModel.loadVisibleCast(visibleIDs: visibleIDs)
         }
-        // An overlay, not a safe-area inset: the bar must not change the list's layout. As an inset
-        // it shrank the viewport, so a failed row at the bottom edge flipped between visible (bar
-        // shown) and hidden (bar gone) forever. The fixed margin lets the last row scroll clear of it.
+        // An overlay, not a safe-area inset: an inset shrinks the viewport, so a failed row at the
+        // bottom edge flips between visible (bar shown) and hidden (bar gone) forever.
         .contentMargins(.bottom, FailedCastRowsBar.reservedHeight, for: .scrollContent)
         .overlay(alignment: .bottom) {
             if viewModel.hasFailedRows(among: visibleIDs) {

@@ -3,7 +3,6 @@ import os
 import Testing
 @testable import RickAndMortyEpisodes
 
-/// Refreshing a list whose pages were saved with revisions (the live API's ETags).
 @Suite("Episode refresh with page revisions", TemporaryTestDirectory())
 struct EpisodeRevalidationTests {
     private let clock = OSAllocatedUnfairLock(initialState: fixedDate)

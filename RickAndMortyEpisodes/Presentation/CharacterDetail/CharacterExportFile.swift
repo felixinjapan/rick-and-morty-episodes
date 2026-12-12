@@ -1,8 +1,7 @@
 import CoreTransferable
 import UniformTypeIdentifiers
 
-/// The character's export file for the share sheet. It is written when the user picks a
-/// destination, not when they tap the export button, so nothing is saved until they choose to.
+/// Written when the user picks a destination in the share sheet, not when they tap export.
 struct CharacterExportFile: Transferable, Sendable {
     let title: String
     let write: @Sendable () throws -> URL

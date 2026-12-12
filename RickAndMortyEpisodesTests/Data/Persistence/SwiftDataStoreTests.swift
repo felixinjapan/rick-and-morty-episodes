@@ -113,7 +113,6 @@ struct SwiftDataStoreTests {
     func update() async throws {
         let directory = SwiftDataStore.makeTemporaryDirectory()
         let store = SwiftDataStore(directory: directory)
-        // Every value changes, including the image URL to none.
         let newer = StoredCharacter(
             details: CharacterDetails(
                 id: 1, name: "Rick", status: .dead, species: "Robot", originName: "Citadel",

@@ -27,7 +27,8 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
 
         var request = URLRequest(url: url)
         // The API marks pages cacheable for 90 days, so the default policy can answer from the
-        // local HTTP cache without asking the server. The app saves pages and their ETags itself.
+        // local HTTP cache without asking the server.
+        // The app saves pages and their ETags itself.
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let revision {
             request.setValue(revision, forHTTPHeaderField: "If-None-Match")
@@ -60,9 +61,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return data
     }
 
-    /// Character details. The app saves them itself and decides when they expire
-    /// (`CharacterCachePolicy`), so a request it makes must reach the server: the API marks
-    /// responses cacheable for 90 days, which would let the local HTTP cache answer instead.
+    /// Character details.
+    /// The app saves them itself and decides when they expire (`CharacterCachePolicy`), so a
+    /// request it makes must reach the server: the API marks responses cacheable for 90 days, which
+    /// would let the local HTTP cache answer instead.
     private func get<Response: Decodable>(_ url: URL) async throws -> Response {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -75,7 +77,8 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
             return try JSONDecoder().decode(Response.self, from: data)
         } catch {
             // The error names the field and type that didn't match, which is what's needed to
-            // diagnose an API change. It contains no user data: the API is public.
+            // diagnose an API change.
+            // It contains no user data: the API is public.
             Self.logger.error("""
                 Decoding \(Response.self, privacy: .public) from \(url, privacy: .public) failed: \
                 \(String(describing: error), privacy: .public)

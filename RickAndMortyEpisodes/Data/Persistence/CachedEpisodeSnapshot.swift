@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-/// The saved list's own values; there is at most one. Its episodes and pages are the
-/// `CachedEpisode` and `CachedPage` rows. No relationships: with a single list they would only
-/// slow down saving.
+/// The saved list's own values; there is at most one.
+/// Its episodes and pages are the `CachedEpisode` and `CachedPage` rows.
+/// No relationships: with a single list they would only slow down saving.
 @Model
 final class CachedEpisodeSnapshot {
     var nextPage: Int?

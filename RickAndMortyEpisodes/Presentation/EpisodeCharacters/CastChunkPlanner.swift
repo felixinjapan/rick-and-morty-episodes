@@ -1,8 +1,7 @@
 import Foundation
 
-/// Decides which characters of a cast to request. The first request is small so the first screen
-/// fills quickly; later ones are bigger. A request is capped at `chunkSize` IDs, which keeps the URL
-/// and the response small for any cast.
+/// The first request is small so the first screen fills quickly; later ones are capped at
+/// `chunkSize` IDs to keep the URL and response small.
 struct CastChunkPlanner {
     static let firstChunkSize = 20
     static let chunkSize = 80
@@ -37,10 +36,8 @@ struct CastChunkPlanner {
         return start..<min(characterIDs.count, start + Self.chunkSize)
     }
 
-    /// The chunks to load for these rows: the ones holding them, and the next one when a row is far
-    /// enough through its chunk. The first chunk always brings the second, so a short cast is
-    /// complete after two requests. A jump far down the list loads the chunk around the destination,
-    /// not every chunk in between.
+    /// The chunks holding these rows, and the next one when a row is far enough through its chunk.
+    /// The first chunk always brings the second, so a short cast is complete after two requests.
     func chunks(for visibleIDs: Set<Int>) -> (held: [Range<Int>], prefetch: [Range<Int>]) {
         let rows = Dictionary(grouping: visibleIDs.compactMap { indices[$0] }, by: chunk(at:))
         let held = rows.keys.sorted { $0.lowerBound < $1.lowerBound }

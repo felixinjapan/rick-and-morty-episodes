@@ -1,8 +1,8 @@
 import Foundation
 import os
 
-/// Details expire by age. Failed fetches fall back to saved details,
-/// except for not-found responses and cancellation.
+/// Details expire by age.
+/// Failed fetches fall back to saved details, except for not-found responses and cancellation.
 actor DefaultCharacterRepository: CharacterRepository {
     private let api: any RickAndMortyAPI
     private let store: SwiftDataStore

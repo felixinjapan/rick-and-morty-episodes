@@ -9,7 +9,6 @@ actor StubAPI: RickAndMortyAPI {
     /// Pages without a revision behave like a source that has none: always returned in full.
     private var revisions: [Int: String] = [:]
     private(set) var requestedPages: [Int] = []
-    /// The revision sent with each page request, in the order of `requestedPages`.
     private(set) var sentRevisions: [String?] = []
     private(set) var requestedCharacters: [Int] = []
     private(set) var requestedCharacterBatches: [[Int]] = []
@@ -119,7 +118,6 @@ extension SwiftDataStore {
         return store
     }
 
-    /// A store whose database file holds something other than a database.
     static func makeDamaged() throws -> SwiftDataStore {
         let directory = makeTemporaryDirectory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -211,7 +209,6 @@ func makeThreePageAPI() -> StubAPI {
     ])
 }
 
-/// The three-page catalogue with a revision on each page, like the live API's ETags.
 func makeRevisionedThreePageAPI() async -> StubAPI {
     let api = makeThreePageAPI()
     for page in 1...3 {
