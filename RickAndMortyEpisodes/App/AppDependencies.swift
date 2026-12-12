@@ -11,39 +11,10 @@ enum AppDependencies {
         configuration: AppConfiguration,
         arguments: [String] = ProcessInfo.processInfo.arguments
     ) -> Repositories {
-        #if DEBUG
-        if let uiTesting = UITestEnvironment(arguments: arguments) {
-            return makeRepositories(
-                api: uiTesting.api,
-                cacheDirectory: uiTesting.cacheDirectory,
-                characterMaxAge: configuration.characterMaxAge
-            )
-        }
-        if QAEdgeCaseStubs.isEnabled(arguments) {
-            return makeRepositories(
-                api: QAEdgeCaseStubs.makeAPI(),
-                cacheDirectory: QAEdgeCaseStubs.cacheDirectory,
-                characterMaxAge: configuration.characterMaxAge
-            )
-        }
-        #endif
-
-        let session = URLSession.api(
-            requestTimeout: configuration.requestTimeout,
-            resourceTimeout: configuration.resourceTimeout
-        )
-        var transport = HTTPTransport.urlSession(session)
-        #if DEBUG
-        transport = .delayed(transport, by: QAEdgeCaseStubs.networkDelay())
-        #endif
-        let api = LiveRickAndMortyAPI(
-            baseURL: configuration.apiBaseURL,
-            transport: transport
-        )
-
+        let source = makeDataSource(configuration: configuration, arguments: arguments)
         return makeRepositories(
-            api: api,
-            cacheDirectory: .applicationSupportDirectory,
+            api: source.api,
+            cacheDirectory: source.cacheDirectory,
             characterMaxAge: configuration.characterMaxAge
         )
     }
@@ -53,38 +24,69 @@ enum AppDependencies {
         cacheDirectory: URL,
         characterMaxAge: TimeInterval
     ) -> Repositories {
-        let databaseDirectory = cacheDirectory.appending(
-            path: "database",
-            directoryHint: .isDirectory
+        // Episodes and character details, in one database shared by both repositories.
+        let dataStore = SwiftDataStore(
+            directory: cacheDirectory.appending(path: "database", directoryHint: .isDirectory)
         )
-        let portraitsDirectory = cacheDirectory.appending(
-            path: "portraits",
-            directoryHint: .isDirectory
+        // Character portraits, saved as image files.
+        let portraitStore = PortraitStore(
+            directory: cacheDirectory.appending(path: "portraits", directoryHint: .isDirectory)
         )
 
-        // Shared, so both repositories use one database container.
-        let store = SwiftDataStore(directory: databaseDirectory)
-
-        let episodes = DefaultEpisodeRepository(
-            api: api,
-            store: store
-        )
         return Repositories(
-            episodes: episodes,
+            episodes: DefaultEpisodeRepository(api: api, store: dataStore),
             characters: DefaultCharacterRepository(
                 api: api,
-                store: store,
+                store: dataStore,
                 policy: CharacterCachePolicy(maxAge: characterMaxAge)
             ),
-            portraits: DefaultPortraitRepository(
-                api: api,
-                store: PortraitStore(directory: portraitsDirectory)
-            )
+            portraits: DefaultPortraitRepository(api: api, store: portraitStore)
         )
     }
 
     /// The temporary folder is enough: the file only has to last until the share sheet has copied it.
     static func makeExporter() -> CharacterExporter {
-        CharacterExporter(directory: URL.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory))
+        CharacterExporter(directory: .temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory))
+    }
+}
+
+// MARK: - Data source
+
+private extension AppDependencies {
+    struct DataSource {
+        let api: any RickAndMortyAPI
+        let cacheDirectory: URL
+    }
+
+    /// The live API, unless a debug build is launched with arguments that ask for stub data.
+    static func makeDataSource(configuration: AppConfiguration, arguments: [String]) -> DataSource {
+        #if DEBUG
+        if let uiTesting = UITestEnvironment(arguments: arguments) {
+            DataSource(api: uiTesting.api, cacheDirectory: uiTesting.cacheDirectory)
+        } else if QAEdgeCaseStubs.isEnabled(arguments) {
+            DataSource(api: QAEdgeCaseStubs.makeAPI(), cacheDirectory: QAEdgeCaseStubs.cacheDirectory)
+        } else {
+            makeLiveDataSource(
+                configuration: configuration,
+                transport: .delayed(makeLiveTransport(configuration), by: QAEdgeCaseStubs.networkDelay())
+            )
+        }
+        #else
+        makeLiveDataSource(configuration: configuration, transport: makeLiveTransport(configuration))
+        #endif
+    }
+
+    static func makeLiveDataSource(configuration: AppConfiguration, transport: HTTPTransport) -> DataSource {
+        DataSource(
+            api: LiveRickAndMortyAPI(baseURL: configuration.apiBaseURL, transport: transport),
+            cacheDirectory: .applicationSupportDirectory
+        )
+    }
+
+    static func makeLiveTransport(_ configuration: AppConfiguration) -> HTTPTransport {
+        .urlSession(.api(
+            requestTimeout: configuration.requestTimeout,
+            resourceTimeout: configuration.resourceTimeout
+        ))
     }
 }
