@@ -11,7 +11,6 @@ struct SeasonHeader: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout())
         layout {
-            // Takes the spare width, which pushes the count to the trailing edge when side by side.
             Text(season.map { .episodeListSeason($0) } ?? .episodeListOtherEpisodes)
                 .textCase(.uppercase)
                 .frame(maxWidth: .infinity, alignment: .leading)

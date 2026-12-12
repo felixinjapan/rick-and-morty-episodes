@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 
-/// A catalogue with no episodes, for the empty state.
 struct EmptyRickAndMortyAPI: RickAndMortyAPI {
     func episodes(page: Int) async throws -> EpisodePage {
         EpisodePage(episodes: [], hasNextPage: false, totalCount: 0)

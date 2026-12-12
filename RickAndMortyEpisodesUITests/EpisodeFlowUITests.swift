@@ -82,14 +82,18 @@ final class EpisodeFlowUITests: XCTestCase {
 
     func testOpenedCharacterStaysAvailableOffline() {
         openCharacter(1)
-        XCTAssertTrue(element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5)
+        )
 
         XCTAssertTrue(app.images["characterDetail.portrait"].waitForExistence(timeout: 5))
 
         relaunchOffline()
 
         openCharacter(1)
-        XCTAssertTrue(element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5)
+        )
         XCTAssertTrue(app.images["characterDetail.portrait"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.images["characterDetail.portraitUnavailable"].exists)
 
@@ -144,7 +148,10 @@ final class EpisodeFlowUITests: XCTestCase {
         return endOfList
     }
 
-    private func openCharacter(_ id: Int, episodeID: Int = 1) {
+    private func openCharacter(
+        _ id: Int,
+        episodeID: Int = 1
+    ) {
         let episode = app.buttons["episode.row.\(episodeID)"]
         if episode.waitForExistence(timeout: 5) { episode.tap() }
         let character = app.buttons["character.link.\(id)"]
@@ -159,14 +166,20 @@ final class EpisodeFlowUITests: XCTestCase {
         add(attachment)
     }
 
-    private func characterRow(_ id: Int, named name: String) -> XCUIElement {
+    private func characterRow(
+        _ id: Int,
+        named name: String
+    ) -> XCUIElement {
         app.buttons.matching(identifier: "character.link.\(id)")
             .matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
     }
 
     /// `LabeledContent` may expose its label and value as one accessibility element
     /// ("Origin, Earth (C-137)"), so match on containment rather than the exact text.
-    private func element(containing text: String, identifier: String? = nil) -> XCUIElement {
+    private func element(
+        containing text: String,
+        identifier: String? = nil
+    ) -> XCUIElement {
         var query = app.descendants(matching: .any)
         if let identifier {
             query = query.matching(identifier: identifier)
@@ -174,8 +187,7 @@ final class EpisodeFlowUITests: XCTestCase {
         return query.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// The system share sheet. `activityCollectionView` is UIKit's own identifier, not the
-    /// app's, so if an iOS update renames it, this is the one place to change.
+    /// `activityCollectionView` is UIKit's identifier, so an iOS update may rename it.
     private var shareSheet: XCUIElement {
         app.collectionViews["activityCollectionView"]
     }

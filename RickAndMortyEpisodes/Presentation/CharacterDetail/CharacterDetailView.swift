@@ -25,7 +25,7 @@ struct CharacterDetailView: View {
     private var exportButton: some View {
         let label = Label(.characterDetailExport, systemImage: "square.and.arrow.up")
             .labelStyle(.iconOnly)
-        // The disabled placeholder keeps the same identifier, so UI tests find the button before the file exists.
+        // Both branches share one identifier, so UI tests find the button before the file exists.
         return Group {
             if let file = viewModel.exportFile {
                 ShareLink(item: file, preview: SharePreview(file.title)) { label }

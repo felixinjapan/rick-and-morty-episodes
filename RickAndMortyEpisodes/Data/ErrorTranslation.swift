@@ -1,7 +1,9 @@
 import os
 
-/// Runs a call to a data source and rethrows its failure as a `RepositoryError`, so nothing above the
-/// Data layer sees HTTP or URL-loading errors. Cancellation passes through. Runs on the caller's actor.
+/// Runs a call to a data source and rethrows its failure as a `RepositoryError`, so nothing above
+/// the Data layer sees HTTP or URL-loading errors.
+/// Cancellation passes through.
+/// Runs on the caller's actor.
 func translatingErrors<T>(
     isolation: isolated (any Actor)? = #isolation,
     logger: Logger,

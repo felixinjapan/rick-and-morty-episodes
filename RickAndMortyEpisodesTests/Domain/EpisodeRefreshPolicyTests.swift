@@ -10,7 +10,10 @@ struct EpisodeRefreshPolicyTests {
     @Test("A list is stale only after the interval has passed", arguments: [
         (0.0, false), (3599, false), (3600, false), (3601, true),
     ])
-    func age(elapsed: TimeInterval, expected: Bool) {
+    func age(
+        elapsed: TimeInterval,
+        expected: Bool
+    ) {
         #expect(
             policy.isStale(refreshedAt: refreshedAt, now: refreshedAt.addingTimeInterval(elapsed)) == expected
         )

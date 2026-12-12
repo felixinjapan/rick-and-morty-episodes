@@ -194,12 +194,15 @@ struct EpisodeCharactersViewModelTests {
 
 @MainActor
 private func makeViewModel(
-    characterIDs: [Int] = [], repository: CharacterBatchRecorder,
+    characterIDs: [Int] = [],
+    repository: CharacterBatchRecorder,
     sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
 ) -> EpisodeCharactersViewModel {
     EpisodeCharactersViewModel(
-        characterIDs: characterIDs, repository: repository,
-        loadThumbnail: PortraitLoader(repository: repository).loadThumbnail, sleep: sleep
+        characterIDs: characterIDs,
+        repository: repository,
+        loadThumbnail: PortraitLoader(repository: repository).loadThumbnail,
+        sleep: sleep
     )
 }
 
@@ -214,8 +217,11 @@ private actor CharacterBatchRecorder: CharacterRepository, PortraitRepository {
     let firstPortraitError: RepositoryError?
 
     init(
-        firstBatchGate: Gate? = nil, secondBatchGate: Gate? = nil, unavailableID: Int? = nil,
-        portraitURL: URL? = nil, firstPortraitError: RepositoryError? = nil
+        firstBatchGate: Gate? = nil,
+        secondBatchGate: Gate? = nil,
+        unavailableID: Int? = nil,
+        portraitURL: URL? = nil,
+        firstPortraitError: RepositoryError? = nil
     ) {
         self.firstBatchGate = firstBatchGate
         self.secondBatchGate = secondBatchGate
@@ -251,8 +257,13 @@ private actor CharacterBatchRecorder: CharacterRepository, PortraitRepository {
 
     private func makeCharacter(_ id: Int) -> CharacterDetails {
         CharacterDetails(
-            id: id, name: "Character \(id)", status: .unknown, species: "",
-            originName: "", episodeCount: 0, imageURL: portraitURL
+            id: id,
+            name: "Character \(id)",
+            status: .unknown,
+            species: "",
+            originName: "",
+            episodeCount: 0,
+            imageURL: portraitURL
         )
     }
 }

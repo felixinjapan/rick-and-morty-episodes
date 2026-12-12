@@ -18,7 +18,10 @@ let apiToDomainErrors: [(APIError, RepositoryError)] = [
 @Suite("Character repository", TemporaryTestDirectory())
 struct CharacterRepositoryTests {
     @Test("Network errors reach callers as domain errors", arguments: apiToDomainErrors)
-    func errorTranslation(apiError: APIError, expected: RepositoryError) async {
+    func errorTranslation(
+        apiError: APIError,
+        expected: RepositoryError
+    ) async {
         let repository = DefaultCharacterRepository.makeTemporary(api: StubAPI(characters: [1: .failure(apiError)]))
         await #expect(throws: expected) {
             try await repository.character(id: 1)
@@ -65,8 +68,13 @@ struct CharacterRepositoryTests {
     @Test("An episode requests only uncached IDs in one batch and saves the available details")
     func episodeBatch() async throws {
         let morty = CharacterDetails(
-            id: 2, name: "Morty Smith", status: .alive, species: "Human",
-            originName: "Earth (C-137)", episodeCount: 1, imageURL: nil
+            id: 2,
+            name: "Morty Smith",
+            status: .alive,
+            species: "Human",
+            originName: "Earth (C-137)",
+            episodeCount: 1,
+            imageURL: nil
         )
         let store = SwiftDataStore.makeTemporary()
         try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
@@ -98,7 +106,9 @@ struct CharacterRepositoryTests {
     func tooOld() async throws {
         let clock = OSAllocatedUnfairLock(initialState: fixedDate)
         let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(api: api, maxAge: 3600, now: { clock.withLock { $0 } })
+        let repository = DefaultCharacterRepository.makeTemporary(
+            api: api, maxAge: 3600, now: { clock.withLock { $0 } }
+        )
         _ = try await repository.character(id: 1)
 
         clock.withLock { $0 = fixedDate.addingTimeInterval(3599) }
@@ -134,7 +144,9 @@ struct CharacterRepositoryTests {
         await #expect(throws: CancellationError.self) { try await repository.character(id: 1) }
     }
 
-    private func makeRepositoryWithStaleDetails(failingWith error: any Error) async throws -> DefaultCharacterRepository {
+    private func makeRepositoryWithStaleDetails(
+        failingWith error: any Error
+    ) async throws -> DefaultCharacterRepository {
         let clock = OSAllocatedUnfairLock(initialState: fixedDate)
         let api = StubAPI(characters: [1: .success(.rick)])
         let repository = DefaultCharacterRepository.makeTemporary(

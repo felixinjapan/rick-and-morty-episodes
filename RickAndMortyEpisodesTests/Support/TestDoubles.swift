@@ -9,7 +9,6 @@ actor StubAPI: RickAndMortyAPI {
     /// Pages without a revision behave like a source that has none: always returned in full.
     private var revisions: [Int: String] = [:]
     private(set) var requestedPages: [Int] = []
-    /// The revision sent with each page request, in the order of `requestedPages`.
     private(set) var sentRevisions: [String?] = []
     private(set) var requestedCharacters: [Int] = []
     private(set) var requestedCharacterBatches: [[Int]] = []
@@ -25,19 +24,31 @@ actor StubAPI: RickAndMortyAPI {
         self.portraits = portraits
     }
 
-    func setPage(_ page: Int, _ result: Result<EpisodePage, any Error>) {
+    func setPage(
+        _ page: Int,
+        _ result: Result<EpisodePage, any Error>
+    ) {
         pages[page] = result
     }
 
-    func setCharacter(_ id: Int, _ result: Result<CharacterDetails, any Error>) {
+    func setCharacter(
+        _ id: Int,
+        _ result: Result<CharacterDetails, any Error>
+    ) {
         characters[id] = result
     }
 
-    func holdPage(_ page: Int, until gate: Gate?) {
+    func holdPage(
+        _ page: Int,
+        until gate: Gate?
+    ) {
         pageGates[page] = gate
     }
 
-    func setRevision(_ revision: String?, forPage page: Int) {
+    func setRevision(
+        _ revision: String?,
+        forPage page: Int
+    ) {
         revisions[page] = revision
     }
 
@@ -46,7 +57,10 @@ actor StubAPI: RickAndMortyAPI {
         return result
     }
 
-    func episodes(page: Int, ifNoneMatch revision: String?) async throws -> EpisodePage? {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         requestedPages.append(page)
         sentRevisions.append(revision)
         if let gate = pageGates[page] {
@@ -119,7 +133,6 @@ extension SwiftDataStore {
         return store
     }
 
-    /// A store whose database file holds something other than a database.
     static func makeDamaged() throws -> SwiftDataStore {
         let directory = makeTemporaryDirectory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -157,15 +170,18 @@ extension DefaultCharacterRepository {
         now: @escaping @Sendable () -> Date = { fixedDate }
     ) -> DefaultCharacterRepository {
         DefaultCharacterRepository(
-            api: api, store: store,
-            policy: CharacterCachePolicy(maxAge: maxAge), now: now
+            api: api,
+            store: store,
+            policy: CharacterCachePolicy(maxAge: maxAge),
+            now: now
         )
     }
 }
 
 extension DefaultPortraitRepository {
     static func makeTemporary(
-        api: any RickAndMortyAPI, store: PortraitStore = .makeTemporary()
+        api: any RickAndMortyAPI,
+        store: PortraitStore = .makeTemporary()
     ) -> DefaultPortraitRepository {
         DefaultPortraitRepository(api: api, store: store)
     }
@@ -176,15 +192,22 @@ extension DefaultPortraitRepository {
 extension Episode {
     static func make(id: Int) -> Episode {
         Episode(
-            id: id, name: "Episode \(id)", airDate: Date(timeIntervalSince1970: 1_385_942_400),
-            code: "S01E\(id)", characterIDs: [1, 2]
+            id: id,
+            name: "Episode \(id)",
+            airDate: Date(timeIntervalSince1970: 1_385_942_400),
+            code: "S01E\(id)",
+            characterIDs: [1, 2]
         )
     }
 }
 
 extension EpisodePage {
     /// `totalCount` is the three-page catalogue of `makeThreePageAPI`.
-    static func make(ids: ClosedRange<Int>, hasNextPage: Bool, totalCount: Int = 45) -> EpisodePage {
+    static func make(
+        ids: ClosedRange<Int>,
+        hasNextPage: Bool,
+        totalCount: Int = 45
+    ) -> EpisodePage {
         EpisodePage(episodes: ids.map(Episode.make), hasNextPage: hasNextPage, totalCount: totalCount)
     }
 }
@@ -211,7 +234,6 @@ func makeThreePageAPI() -> StubAPI {
     ])
 }
 
-/// The three-page catalogue with a revision on each page, like the live API's ETags.
 func makeRevisionedThreePageAPI() async -> StubAPI {
     let api = makeThreePageAPI()
     for page in 1...3 {

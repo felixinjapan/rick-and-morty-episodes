@@ -17,7 +17,9 @@ final class EpisodeCharactersViewModel {
     private let sleep: @Sendable (Duration) async throws -> Void
 
     init(
-        characterIDs: [Int] = [], repository: any CharacterRepository, loadThumbnail: @escaping LoadThumbnail,
+        characterIDs: [Int] = [],
+        repository: any CharacterRepository,
+        loadThumbnail: @escaping LoadThumbnail,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         planner = CastChunkPlanner(characterIDs: characterIDs)
@@ -26,8 +28,7 @@ final class EpisodeCharactersViewModel {
         self.sleep = sleep
     }
 
-    /// Loads what the visible rows need first, then their portraits, then the next chunk, so a
-    /// prefetch never holds up what is on screen.
+    /// The next chunk loads last, so a prefetch never holds up what is on screen.
     func loadVisibleCast(visibleIDs: Set<Int>) async {
         guard await settle(on: visibleIDs) else { return }
         let plan = planner.chunks(for: visibleIDs)
@@ -36,14 +37,13 @@ final class EpisodeCharactersViewModel {
         let nearby = planner.nearbyIDs(for: visibleIDs, padding: 2).subtracting(visibleIDs)
         let portraitIDs = visibleIDs.sorted() + nearby.sorted()
         let visibleURLs = Set(visibleIDs.compactMap { characters[$0]?.imageURL })
-        await portraits.load(for: portraitIDs.compactMap { characters[$0] }, protecting: visibleURLs, using: loadThumbnail)
+        await portraits.load(
+            for: portraitIDs.compactMap { characters[$0] }, protecting: visibleURLs, using: loadThumbnail
+        )
         guard !Task.isCancelled else { return }
         await loadCharacters(in: plan.prefetch, visibleIDs: visibleIDs)
     }
 
-    /// Whether any of these rows failed to load. The view then offers Retry, which calls
-    /// `loadVisibleCast(visibleIDs:)` again: it requests visible failed rows, so recovery doesn't
-    /// depend on scrolling.
     func hasFailedRows(among visibleIDs: Set<Int>) -> Bool {
         !unavailableIDs.isDisjoint(with: visibleIDs)
     }
@@ -59,9 +59,9 @@ final class EpisodeCharactersViewModel {
         return character
     }
 
-    /// Returns whether to go on loading for these rows. SwiftUI cancels the call when the visible IDs
-    /// change, so only the last viewport of a scroll gets past the sleep. A batch already sent can
-    /// finish and populate the cache while the next viewport settles.
+    /// Returns whether to go on loading for these rows.
+    /// SwiftUI cancels the call when the visible IDs change, so only the last viewport of a scroll
+    /// gets past the sleep.
     private func settle(on visibleIDs: Set<Int>) async -> Bool {
         guard !Task.isCancelled else { return false }
         guard !visibleIDs.isEmpty else { return false }
@@ -76,7 +76,10 @@ final class EpisodeCharactersViewModel {
         return true
     }
 
-    private func loadCharacters(in chunks: [Range<Int>], visibleIDs: Set<Int>) async {
+    private func loadCharacters(
+        in chunks: [Range<Int>],
+        visibleIDs: Set<Int>
+    ) async {
         for chunk in chunks {
             await waitForInFlightBatch()
             guard !Task.isCancelled else { return }
@@ -104,8 +107,7 @@ final class EpisodeCharactersViewModel {
         await batch.value
     }
 
-    /// Waits until no batch is running. Looping covers a batch that another caller starts while
-    /// this one was suspended.
+    /// Loops because another caller may start a batch while this one is suspended.
     private func waitForInFlightBatch() async {
         while let batch = inFlight {
             await batch.value

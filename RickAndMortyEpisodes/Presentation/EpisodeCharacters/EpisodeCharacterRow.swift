@@ -20,7 +20,6 @@ struct EpisodeCharacterRow: View {
         case loading
     }
 
-    /// The view model never keeps a loaded character marked unavailable; if it did, the details win.
     private var status: Status {
         if let character { .loaded(character) } else if isUnavailable { .unavailable } else { .loading }
     }
@@ -40,7 +39,7 @@ struct EpisodeCharacterRow: View {
         .accessibilityIdentifier(isLoading ? "episodeCharacters.loading.\(id)" : "character.link.\(id)")
         .accessibilityValue(isLoading ? Text(.characterDetailLoading) : Text(verbatim: ""))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character != nil)
-        // Called only when visible/not-visible changes, so scrolling doesn't re-render every row on every frame.
+        // Runs its action only when the Bool changes, so scrolling doesn't re-render every row.
         .onGeometryChange(for: Bool.self) { proxy in
             visibility.isVisible(proxy.frame(in: .global), viewport: viewport)
         } action: { visible in
@@ -92,7 +91,6 @@ struct EpisodeCharacterRow: View {
                         .font(.subheadline)
                         .foregroundStyle(.primary.opacity(0.7))
                 case .loading:
-                    // A placeholder bar the height of a name, so the row doesn't jump when it arrives.
                     Text(verbatim: "Character name")
                         .font(.headline)
                         .redacted(reason: .placeholder)

@@ -7,7 +7,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
     private let baseURL: URL
     private let transport: HTTPTransport
 
-    init(baseURL: URL, transport: HTTPTransport) {
+    init(
+        baseURL: URL,
+        transport: HTTPTransport
+    ) {
         self.baseURL = baseURL
         self.transport = transport
     }
@@ -17,7 +20,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return page
     }
 
-    func episodes(page: Int, ifNoneMatch revision: String?) async throws -> EpisodePage? {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         var components = URLComponents(
             url: baseURL.appending(path: "episode"),
             resolvingAgainstBaseURL: false
@@ -27,12 +33,15 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
 
         var request = URLRequest(url: url)
         // The API marks pages cacheable for 90 days, so the default policy can answer from the
-        // local HTTP cache without asking the server. The app saves pages and their ETags itself.
+        // local HTTP cache without asking the server.
+        // The app saves pages and their ETags itself.
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let revision {
             request.setValue(revision, forHTTPHeaderField: "If-None-Match")
         }
-        let (data, response) = try await send(request, accepting: "application/json", allowingNotModified: revision != nil)
+        let (data, response) = try await send(
+            request, accepting: "application/json", allowingNotModified: revision != nil
+        )
         if response.statusCode == 304 { return nil }
         let dto: EpisodePageDTO = try decode(data, from: url)
         return dto.toDomain(revision: response.value(forHTTPHeaderField: "ETag"))
@@ -60,9 +69,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return data
     }
 
-    /// Character details. The app saves them itself and decides when they expire
-    /// (`CharacterCachePolicy`), so a request it makes must reach the server: the API marks
-    /// responses cacheable for 90 days, which would let the local HTTP cache answer instead.
+    /// Character details.
+    /// The app saves them itself and decides when they expire (`CharacterCachePolicy`), so a
+    /// request it makes must reach the server: the API marks responses cacheable for 90 days, which
+    /// would let the local HTTP cache answer instead.
     private func get<Response: Decodable>(_ url: URL) async throws -> Response {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -70,12 +80,16 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return try decode(data, from: url)
     }
 
-    private func decode<Response: Decodable>(_ data: Data, from url: URL) throws -> Response {
+    private func decode<Response: Decodable>(
+        _ data: Data,
+        from url: URL
+    ) throws -> Response {
         do {
             return try JSONDecoder().decode(Response.self, from: data)
         } catch {
             // The error names the field and type that didn't match, which is what's needed to
-            // diagnose an API change. It contains no user data: the API is public.
+            // diagnose an API change.
+            // It contains no user data: the API is public.
             Self.logger.error("""
                 Decoding \(Response.self, privacy: .public) from \(url, privacy: .public) failed: \
                 \(String(describing: error), privacy: .public)
@@ -86,7 +100,9 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
 
     /// A 304 counts as success only when the request asked for one with `If-None-Match`.
     private func send(
-        _ request: URLRequest, accepting contentType: String, allowingNotModified: Bool = false
+        _ request: URLRequest,
+        accepting contentType: String,
+        allowingNotModified: Bool = false
     ) async throws -> (Data, HTTPURLResponse) {
         var request = request
         request.setValue(contentType, forHTTPHeaderField: "Accept")

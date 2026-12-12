@@ -1,6 +1,5 @@
 import Foundation
 
-/// Owns the shared dependencies and creates a fresh episode list view model for each window.
 @MainActor
 final class AppRoot {
     let episodeRepository: any EpisodeRepository

@@ -7,9 +7,9 @@ struct CharacterScreens {
 }
 
 extension CharacterScreens {
-    /// The character screens wire their own view models, so the app root only passes repositories in.
     init(
-        characters: any CharacterRepository, portraits: any PortraitRepository,
+        characters: any CharacterRepository,
+        portraits: any PortraitRepository,
         exporter: @escaping ExportCharacter
     ) {
         let thumbnails = PortraitLoader(repository: portraits).loadThumbnail
@@ -23,7 +23,10 @@ extension CharacterScreens {
             },
             makeDetail: { route, resolveCharacter in
                 CharacterDetailViewModel(
-                    characterID: route.id, character: route.character, loadThumbnail: detailPortraits, exporter: exporter,
+                    characterID: route.id,
+                    character: route.character,
+                    loadThumbnail: detailPortraits,
+                    exporter: exporter,
                     resolveCharacter: resolveCharacter
                 )
             }

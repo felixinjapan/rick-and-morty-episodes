@@ -1,6 +1,5 @@
 import Foundation
 
-/// Tracks which portraits need loading and which outcomes the view layer should evict.
 struct PortraitLoadPolicy {
     static let capacity = 128
     static let concurrentLoads = 3
@@ -14,7 +13,10 @@ struct PortraitLoadPolicy {
     private var remembered: [URL: Entry] = [:]
     private var requestCount = 0
 
-    func needsLoad(_ url: URL, at now: ContinuousClock.Instant) -> Bool {
+    func needsLoad(
+        _ url: URL,
+        at now: ContinuousClock.Instant
+    ) -> Bool {
         guard let entry = remembered[url] else { return true }
         return entry.retryAfter.map { $0 <= now } ?? false
     }
@@ -26,14 +28,16 @@ struct PortraitLoadPolicy {
         return requestCount
     }
 
-    /// Returns the least recently requested URL outside the viewport when the cache fills.
+    /// Returns the URL to evict if the cache is full: the least recently requested, off screen first.
     @discardableResult
     mutating func remember(
-        _ outcome: PortraitResult, for url: URL, at now: ContinuousClock.Instant,
-        requestedAt: Int? = nil, protecting visible: Set<URL> = []
+        _ outcome: PortraitResult,
+        for url: URL,
+        at now: ContinuousClock.Instant,
+        requestedAt: Int? = nil,
+        protecting visible: Set<URL> = []
     ) -> URL? {
         let request = requestedAt ?? self.request(url)
-        // A failed portrait is asked for again on a later cast load once the delay has passed.
         let retryAfter: ContinuousClock.Instant? = if case .unavailable = outcome {
             now.advanced(by: Self.retryDelay)
         } else {

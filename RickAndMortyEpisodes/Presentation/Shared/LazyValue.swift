@@ -1,6 +1,6 @@
-/// Builds a value on first use and keeps it. `State(initialValue:)` evaluates its argument on every
-/// `View.init`, though it keeps only the first result. Holding one of these in `@State` means a view
-/// that is re-initialized creates a closure, not a view model.
+/// Builds a value on first use and keeps it.
+/// `State(initialValue:)` evaluates its argument on every `View.init`; with this in `@State`, that
+/// only creates a closure, not a view model.
 @MainActor
 final class LazyValue<Value> {
     private var make: (() -> Value)?

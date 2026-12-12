@@ -12,7 +12,10 @@ enum RecordedResponses {
         return try Data(contentsOf: url)
     }
 
-    static let portrait = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPQmtuPFTEMLQkAT3dVgRdrT9YAAAAASUVORK5CYII=")!
+    static let portrait = Data(
+        base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSnc"
+            + "AAAAEUlEQVR4nGPQmtuPFTEMLQkAT3dVgRdrT9YAAAAASUVORK5CYII="
+    )!
 
     static func characters(ids: [Int]) throws -> Data? {
         let all = try JSONSerialization.jsonObject(with: data(named: "characters")) as? [[String: Any]]

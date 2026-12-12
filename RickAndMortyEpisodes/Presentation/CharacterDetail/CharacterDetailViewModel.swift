@@ -12,7 +12,6 @@ final class CharacterDetailViewModel {
         case failed(message: String)
     }
 
-    /// Known from the route, so the screen can show it before the details arrive.
     let characterID: Int
     private(set) var state: State = .loading
     /// Not keyed by URL: once loaded, a presentation's character never changes.
@@ -24,7 +23,9 @@ final class CharacterDetailViewModel {
     private let resolveCharacter: () async throws -> CharacterDetails
 
     init(
-        characterID: Int, character: CharacterDetails? = nil, loadThumbnail: @escaping LoadThumbnail,
+        characterID: Int,
+        character: CharacterDetails? = nil,
+        loadThumbnail: @escaping LoadThumbnail,
         exporter: @escaping ExportCharacter,
         resolveCharacter: @escaping () async throws -> CharacterDetails
     ) {

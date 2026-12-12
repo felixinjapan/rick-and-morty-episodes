@@ -1,8 +1,8 @@
 import Foundation
 import os
 
-/// Details expire by age. Failed fetches fall back to saved details,
-/// except for not-found responses and cancellation.
+/// Details expire by age.
+/// Failed fetches fall back to saved details, except for not-found responses and cancellation.
 actor DefaultCharacterRepository: CharacterRepository {
     private let api: any RickAndMortyAPI
     private let store: SwiftDataStore
@@ -68,7 +68,8 @@ actor DefaultCharacterRepository: CharacterRepository {
     }
 
     private func partition(
-        _ ids: [Int], saved: [Int: StoredCharacter]
+        _ ids: [Int],
+        saved: [Int: StoredCharacter]
     ) -> (fresh: [Int: CharacterDetails], stale: [Int: CharacterDetails], toFetch: [Int]) {
         var fresh: [Int: CharacterDetails] = [:]
         var stale: [Int: CharacterDetails] = [:]

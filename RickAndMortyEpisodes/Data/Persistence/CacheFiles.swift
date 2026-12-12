@@ -13,7 +13,10 @@ enum CacheFiles {
         return try Data(contentsOf: url)
     }
 
-    static func write(_ data: Data, to url: URL) throws {
+    static func write(
+        _ data: Data,
+        to url: URL
+    ) throws {
         // Background refresh needs to write while the device is locked after its first unlock.
         try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

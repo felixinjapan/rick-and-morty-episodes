@@ -3,17 +3,22 @@ import os
 import Testing
 @testable import RickAndMortyEpisodes
 
-/// Refreshing a list whose pages were saved with revisions (the live API's ETags).
 @Suite("Episode refresh with page revisions", TemporaryTestDirectory())
 struct EpisodeRevalidationTests {
     private let clock = OSAllocatedUnfairLock(initialState: fixedDate)
 
-    private func makeRepository(api: StubAPI, store: SwiftDataStore) -> DefaultEpisodeRepository {
+    private func makeRepository(
+        api: StubAPI,
+        store: SwiftDataStore
+    ) -> DefaultEpisodeRepository {
         let clock = clock
         return DefaultEpisodeRepository(api: api, store: store, now: { clock.withLock { $0 } })
     }
 
-    private func load(pages: Int, with repository: DefaultEpisodeRepository) async throws {
+    private func load(
+        pages: Int,
+        with repository: DefaultEpisodeRepository
+    ) async throws {
         for _ in 1...pages { _ = try await repository.loadNextPage() }
     }
 

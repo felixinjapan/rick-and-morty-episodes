@@ -12,13 +12,13 @@ struct AppRootTests {
                 characters: DefaultCharacterRepository.makeTemporary(api: StubAPI()),
                 portraits: DefaultPortraitRepository.makeTemporary(api: StubAPI())
             ),
-            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export,
+            exporter: CharacterExporter(
+                directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)
+            ).export,
             freshnessInterval: 3600
         )
     }
 
-    /// The background task and the screens share one repository, as in the app; the task refreshes
-    /// with `refreshList()`.
     private func makeRepository(initial: EpisodeSnapshot) async throws -> (DefaultEpisodeRepository, StubAPI) {
         let store = try await SwiftDataStore.makeTemporary(containing: initial)
         let api = StubAPI(pages: [1: .success(.make(ids: 2...2, hasNextPage: false, totalCount: 1))])

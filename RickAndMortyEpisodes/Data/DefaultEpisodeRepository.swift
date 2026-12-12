@@ -1,7 +1,6 @@
 import Foundation
 import os
 
-/// Shared by the UI and the background refresh task.
 actor DefaultEpisodeRepository: EpisodeRepository {
     private let api: any RickAndMortyAPI
     private let store: SwiftDataStore
@@ -63,9 +62,8 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         return snapshot
     }
 
-    /// Callers that overlap share one request: pull-to-refresh, the banner's Retry and the background
-    /// task can all ask at once. Cancelling any caller cancels the shared request; a later call then
-    /// starts a new one.
+    /// Overlapping callers share one request.
+    /// Cancelling any caller cancels it for all; a later call starts a new one.
     func refreshList() async throws -> EpisodeSnapshot {
         refreshCalls += 1
         let request: (token: UUID, task: Task<EpisodeSnapshot, any Error>)
@@ -155,8 +153,8 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         ), token: token)
     }
 
-    /// The saved pages that can be checked with a revision, from page 1 up to the first one
-    /// without. Empty if the page records don't cover the saved list.
+    /// The saved pages that can be checked with a revision, from page 1 up to the first one without.
+    /// Empty if the page records don't cover the saved list.
     private static func revalidatablePages(of snapshot: EpisodeSnapshot?) -> [EpisodeSnapshot.LoadedPage] {
         guard let snapshot, snapshot.pages.map(\.episodeCount).reduce(0, +) == snapshot.episodes.count else {
             return []
@@ -164,8 +162,10 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         return Array(snapshot.pages.prefix { $0.revision != nil })
     }
 
-    /// Restarts the list from page 1, fetching it unless `firstPage` already holds it.
-    private func saveFirstPage(_ firstPage: EpisodePage?, token: UUID) async throws -> EpisodeSnapshot {
+    private func saveFirstPage(
+        _ firstPage: EpisodePage?,
+        token: UUID
+    ) async throws -> EpisodeSnapshot {
         let firstPage = if let firstPage {
             firstPage
         } else {
@@ -185,7 +185,10 @@ actor DefaultEpisodeRepository: EpisodeRepository {
 
     /// Once every response has arrived, the result is saved even if callers cancel while the write
     /// is pending.
-    private func save(_ snapshot: EpisodeSnapshot, token: UUID) async throws -> EpisodeSnapshot {
+    private func save(
+        _ snapshot: EpisodeSnapshot,
+        token: UUID
+    ) async throws -> EpisodeSnapshot {
         refreshGeneration += 1
         latest = snapshot
         await persist(snapshot)

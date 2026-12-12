@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CharacterDetailContent: View {
     let id: Int
-    /// `nil` while loading: placeholders hold the layout, as in a loading cast row.
+    /// `nil` while loading.
     let character: CharacterDetails?
     let portraitPhase: CharacterPortraitPhase
 
@@ -58,6 +58,7 @@ struct CharacterDetailContent: View {
             .scaledToFit()
             .foregroundStyle(.tertiary)
             .frame(width: 200, height: 200)
+            .accessibilityHidden(true)
         Text(verbatim: "Character name")
             .font(.title2.bold())
             .redacted(reason: .placeholder)
@@ -78,7 +79,10 @@ struct CharacterDetailContent: View {
         }
     }
 
-    private func detailRow(_ title: LocalizedStringResource, value: Text?) -> some View {
+    private func detailRow(
+        _ title: LocalizedStringResource,
+        value: Text?
+    ) -> some View {
         LabeledContent {
             if let value {
                 value.foregroundStyle(.primary)

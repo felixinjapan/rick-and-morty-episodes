@@ -78,7 +78,8 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
 
         let loadedRows = app.buttons.matching(NSPredicate(
             format: "identifier MATCHES %@ AND label BEGINSWITH %@",
-            "character\\.link\\.[1-9][0-9]{2,}", "Endless Character "
+            "character\\.link\\.[1-9][0-9]{2,}",
+            "Endless Character "
         ))
         XCTAssertTrue(loadedRows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(loadedRows.allElementsBoundByIndex.contains { $0.isHittable })
@@ -88,8 +89,9 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         let app = launch(opening: 1, arguments: ["-endlessCharacters"])
         XCTAssertTrue(app.staticTexts["Endless Character 1"].waitForExistence(timeout: 5))
 
-        // Row 101 starts the third request. At normal speed the 80% prefetch has already asked for
-        // it by the time the row scrolls in, so it fills in at once instead of waiting a second.
+        // Row 101 starts the third request.
+        // At normal speed the 80% prefetch has already asked for it by the time the row scrolls in,
+        // so it fills in at once instead of waiting a second.
         let loading = app.descendants(matching: .any)["episodeCharacters.loading.101"]
         let loaded = app.buttons["character.link.101"]
         for _ in 0..<40 where !(loading.exists || loaded.exists) {
@@ -128,7 +130,9 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["episode.row.37"].waitForExistence(timeout: 5))
         // Stay at the page boundary long enough for a second delayed request to complete.
         RunLoop.current.run(until: Date.now.addingTimeInterval(3))
-        XCTAssertTrue(app.buttons["episode.row.36"].isHittable, "Appending a page should keep the previous rows in view")
+        XCTAssertTrue(
+            app.buttons["episode.row.36"].isHittable, "Appending a page should keep the previous rows in view"
+        )
 
         let laterEpisodes = app.buttons.matching(
             NSPredicate(format: "identifier MATCHES %@", "episode\\.row\\.(9[0-9]|[1-9][0-9]{2,})")
@@ -159,7 +163,10 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Episode \(episodeID)"].exists)
     }
 
-    private func launch(opening episodeID: Int? = nil, arguments: [String] = []) -> XCUIApplication {
+    private func launch(
+        opening episodeID: Int? = nil,
+        arguments: [String] = []
+    ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-resetCache", "-delayedEpisodeFeed"] + arguments

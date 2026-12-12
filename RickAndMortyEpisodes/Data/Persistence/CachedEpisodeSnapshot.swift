@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-/// The saved list's own values; there is at most one. Its episodes and pages are the
-/// `CachedEpisode` and `CachedPage` rows. No relationships: with a single list they would only
-/// slow down saving.
+/// The saved list's own values; there is at most one.
+/// Its episodes and pages are the `CachedEpisode` and `CachedPage` rows.
+/// No relationships: with a single list they would only slow down saving.
 @Model
 final class CachedEpisodeSnapshot {
     var nextPage: Int?
@@ -30,7 +30,10 @@ protocol PositionedRecord: PersistentModel {
     var position: Int { get }
     var value: Value { get }
 
-    init(_ value: Value, position: Int)
+    init(
+        _ value: Value,
+        position: Int
+    )
     func update(_ value: Value)
 }
 
@@ -43,7 +46,10 @@ final class CachedEpisode: PositionedRecord {
     var code: String
     var characterIDs: [Int]
 
-    init(_ episode: Episode, position: Int) {
+    init(
+        _ episode: Episode,
+        position: Int
+    ) {
         self.position = position
         episodeID = episode.id
         name = episode.name
@@ -71,7 +77,10 @@ final class CachedPage: PositionedRecord {
     var episodeCount: Int
     var revision: String?
 
-    init(_ page: EpisodeSnapshot.LoadedPage, position: Int) {
+    init(
+        _ page: EpisodeSnapshot.LoadedPage,
+        position: Int
+    ) {
         self.position = position
         episodeCount = page.episodeCount
         revision = page.revision

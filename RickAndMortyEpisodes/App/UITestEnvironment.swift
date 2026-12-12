@@ -5,6 +5,8 @@ struct UITestEnvironment {
     let api: any RickAndMortyAPI
     let cacheDirectory: URL
 
+    // One flat list of launch flags is easier to follow than splitting it up.
+    // swiftlint:disable:next cyclomatic_complexity
     init?(arguments: [String]) {
         if arguments.contains("-paginationDemo") {
             cacheDirectory = URL.temporaryDirectory.appending(path: "Pagination Demo", directoryHint: .isDirectory)
@@ -25,7 +27,13 @@ struct UITestEnvironment {
         } else {
             .recorded
         }
-        let cacheName = if delayedFeed { cast.rawValue } else if emptyCatalogue { "Empty Catalogue" } else { "UI Testing" }
+        let cacheName = if delayedFeed {
+            cast.rawValue
+        } else if emptyCatalogue {
+            "Empty Catalogue"
+        } else {
+            "UI Testing"
+        }
         cacheDirectory = URL.temporaryDirectory.appending(path: cacheName)
         if arguments.contains("-resetCache") {
             try? FileManager.default.removeItem(at: cacheDirectory)

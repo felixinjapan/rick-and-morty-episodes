@@ -71,7 +71,10 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
         if cast == .edgeCases {
             switch episodeID {
             case 2: return []
-            case 3: return [Self.missingCharacterID, Self.corruptPortraitID, Self.unicodeCharacterID, Self.unicodeCharacterID, 0, -1]
+            case 3: return [
+                Self.missingCharacterID, Self.corruptPortraitID,
+                Self.unicodeCharacterID, Self.unicodeCharacterID, 0, -1,
+            ]
             case 4: return [Self.transientCharacterID]
             default: break
             }
@@ -82,8 +85,11 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
     private func makeCharacter(_ id: Int) -> CharacterDetails {
         if cast == .endless {
             return CharacterDetails(
-                id: id, name: "Endless Character \(id)", status: [.alive, .dead, .unknown][id % 3],
-                species: id.isMultiple(of: 2) ? "Human" : "Alien", originName: "Earth (C-137)",
+                id: id,
+                name: "Endless Character \(id)",
+                status: [.alive, .dead, .unknown][id % 3],
+                species: id.isMultiple(of: 2) ? "Human" : "Alien",
+                originName: "Earth (C-137)",
                 episodeCount: id % 51 + 1,
                 imageURL: URL(string: "https://rickandmortyapi.com/api/character/avatar/\(id).jpeg")
             )
@@ -95,8 +101,13 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
             ? URL(string: "https://rickandmortyapi.com/api/character/avatar/corrupt.png")
             : nil
         return CharacterDetails(
-            id: id, name: name, status: .unknown,
-            species: "", originName: "", episodeCount: 0, imageURL: imageURL
+            id: id,
+            name: name,
+            status: .unknown,
+            species: "",
+            originName: "",
+            episodeCount: 0,
+            imageURL: imageURL
         )
     }
 }

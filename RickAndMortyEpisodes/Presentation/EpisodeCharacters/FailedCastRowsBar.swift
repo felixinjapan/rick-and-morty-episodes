@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Floats over the bottom of the cast list while visible rows have failed, so they can be loaded
-/// again without scrolling. Floating keeps the rows from moving when it appears.
 struct FailedCastRowsBar: View {
     /// Space kept below the list's last row so the bar never has to cover it.
     static let reservedHeight: CGFloat = 72

@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct EpisodeListView: View {
-    /// Stands in for an episode in the redacted rows shown while a page loads.
     private static let placeholderEpisode = Episode(
         id: 0, name: "Episode name", airDate: nil, code: "S00E00", characterIDs: []
     )
@@ -17,8 +16,7 @@ struct EpisodeListView: View {
                     EpisodeCharactersView(episode: episode, screens: screens)
                 }
                 .toolbar {
-                    // A status item in the bottom toolbar (as in Mail) instead of a floating label,
-                    // so the system bar keeps it legible and it never covers list rows.
+                    // A toolbar item, not a floating label, so it stays legible and never covers list rows.
                     if let lastRefreshedAt = viewModel.lastRefreshedAt {
                         ToolbarItem(placement: .status) {
                             LastUpdatedLabel(date: lastRefreshedAt, isRefreshing: viewModel.isRefreshing)
@@ -29,7 +27,6 @@ struct EpisodeListView: View {
         }
     }
 
-    /// A full-screen error when the first load failed and nothing is cached; otherwise the list.
     @ViewBuilder
     private var screenContent: some View {
         if let message = viewModel.emptyListErrorMessage {
@@ -47,8 +44,6 @@ struct EpisodeListView: View {
         }
     }
 
-    /// The list's last row: the empty state when the catalogue has no episodes, otherwise the
-    /// pagination footer. A loading page shows placeholder rows instead.
     @ViewBuilder
     private var emptyStateOrFooter: some View {
         if viewModel.isCatalogueEmpty {

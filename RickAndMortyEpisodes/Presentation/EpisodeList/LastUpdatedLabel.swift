@@ -17,8 +17,8 @@ struct LastUpdatedLabel: View {
         }
         .font(.caption)
         .foregroundStyle(.primary.opacity(0.7))
-        // Size to the text so the toolbar doesn't truncate it to "Las…". At accessibility sizes the
-        // text can be wider than the screen, so there it wraps instead.
+        // Size to the text so the toolbar doesn't truncate it to "Las…".
+        // At accessibility sizes the text can be wider than the screen, so there it wraps instead.
         .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
         .multilineTextAlignment(.center)
     }

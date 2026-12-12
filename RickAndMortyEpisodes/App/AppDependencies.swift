@@ -14,14 +14,15 @@ enum AppDependencies {
         #if DEBUG
         if let uiTesting = UITestEnvironment(arguments: arguments) {
             return makeRepositories(
-                api: uiTesting.api, cacheDirectory: uiTesting.cacheDirectory,
+                api: uiTesting.api,
+                cacheDirectory: uiTesting.cacheDirectory,
                 characterMaxAge: configuration.characterMaxAge
             )
         }
-        // DEBUG-only QA hook: edge-case stubs and a network delay for manual testing.
         if QAEdgeCaseStubs.isEnabled(arguments) {
             return makeRepositories(
-                api: QAEdgeCaseStubs.makeAPI(), cacheDirectory: QAEdgeCaseStubs.cacheDirectory,
+                api: QAEdgeCaseStubs.makeAPI(),
+                cacheDirectory: QAEdgeCaseStubs.cacheDirectory,
                 characterMaxAge: configuration.characterMaxAge
             )
         }
@@ -82,8 +83,7 @@ enum AppDependencies {
         )
     }
 
-    /// The share sheet asks for the file when the user picks a destination (Save to Files, AirDrop,
-    /// another app), so it only has to exist briefly; the temporary folder is cleared by the system.
+    /// The temporary folder is enough: the file only has to last until the share sheet has copied it.
     static func makeExporter() -> CharacterExporter {
         CharacterExporter(directory: URL.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory))
     }
