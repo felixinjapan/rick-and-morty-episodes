@@ -78,7 +78,8 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
 
         let loadedRows = app.buttons.matching(NSPredicate(
             format: "identifier MATCHES %@ AND label BEGINSWITH %@",
-            "character\\.link\\.[1-9][0-9]{2,}", "Endless Character "
+            "character\\.link\\.[1-9][0-9]{2,}",
+            "Endless Character "
         ))
         XCTAssertTrue(loadedRows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(loadedRows.allElementsBoundByIndex.contains { $0.isHittable })
@@ -129,7 +130,9 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["episode.row.37"].waitForExistence(timeout: 5))
         // Stay at the page boundary long enough for a second delayed request to complete.
         RunLoop.current.run(until: Date.now.addingTimeInterval(3))
-        XCTAssertTrue(app.buttons["episode.row.36"].isHittable, "Appending a page should keep the previous rows in view")
+        XCTAssertTrue(
+            app.buttons["episode.row.36"].isHittable, "Appending a page should keep the previous rows in view"
+        )
 
         let laterEpisodes = app.buttons.matching(
             NSPredicate(format: "identifier MATCHES %@", "episode\\.row\\.(9[0-9]|[1-9][0-9]{2,})")

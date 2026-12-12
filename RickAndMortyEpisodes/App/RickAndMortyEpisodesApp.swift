@@ -30,8 +30,9 @@ struct RickAndMortyEpisodesApp: App {
         .onChange(of: appPhase) { _, newPhase in
             if newPhase == .background { scheduleBackgroundRefresh() }
         }
-        .backgroundTask(.appRefresh(BackgroundRefresh.taskIdentifier)) {
-            [episodes = root.episodeRepository, scheduleNext = scheduleBackgroundRefresh] in
+        .backgroundTask(
+            .appRefresh(BackgroundRefresh.taskIdentifier)
+        ) { [episodes = root.episodeRepository, scheduleNext = scheduleBackgroundRefresh] in
             await BackgroundRefresh.perform(using: episodes, scheduleNext: scheduleNext)
         }
     }

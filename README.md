@@ -15,6 +15,14 @@ xcodebuild test -project RickAndMortyEpisodes.xcodeproj -scheme RickAndMortyEpis
   -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+### Lint
+
+Every build runs [SwiftLint](https://github.com/realm/SwiftLint) with the rules in `.swiftlint.yml`, adapted from Firefox for iOS. It's optional: without it (`brew install swiftlint`), the build skips that step. To fix what can be fixed automatically, run:
+
+```sh
+swiftlint --fix
+```
+
 ### Check pagination with stub data
 
 In Xcode, select **Pagination Demo** and press Run. It uses generated episodes and characters with a one-second delay and resets its separate demo cache on every run.

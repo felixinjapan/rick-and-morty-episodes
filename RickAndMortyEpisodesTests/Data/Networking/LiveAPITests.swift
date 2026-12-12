@@ -13,7 +13,9 @@ struct LiveAPITests {
     ) -> LiveRickAndMortyAPI {
         LiveRickAndMortyAPI(baseURL: AppConfiguration.production.apiBaseURL, transport: HTTPTransport { request in
             onRequest(request)
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers
+            )!
             return (body, response)
         })
     }
@@ -103,7 +105,9 @@ struct LiveAPITests {
 
     @Test("An episode page carries its ETag as the revision")
     func episodePageRevision() async throws {
-        let api = makeAPI(body: try RecordedResponses.data(named: "episodes-page-1"), headers: ["ETag": #"W/"6def-abc""#])
+        let api = makeAPI(
+            body: try RecordedResponses.data(named: "episodes-page-1"), headers: ["ETag": #"W/"6def-abc""#]
+        )
 
         let page = try #require(try await api.episodes(page: 1, ifNoneMatch: nil))
 

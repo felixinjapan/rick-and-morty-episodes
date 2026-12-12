@@ -33,7 +33,9 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         if let revision {
             request.setValue(revision, forHTTPHeaderField: "If-None-Match")
         }
-        let (data, response) = try await send(request, accepting: "application/json", allowingNotModified: revision != nil)
+        let (data, response) = try await send(
+            request, accepting: "application/json", allowingNotModified: revision != nil
+        )
         if response.statusCode == 304 { return nil }
         let dto: EpisodePageDTO = try decode(data, from: url)
         return dto.toDomain(revision: response.value(forHTTPHeaderField: "ETag"))
@@ -89,7 +91,9 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
 
     /// A 304 counts as success only when the request asked for one with `If-None-Match`.
     private func send(
-        _ request: URLRequest, accepting contentType: String, allowingNotModified: Bool = false
+        _ request: URLRequest,
+        accepting contentType: String,
+        allowingNotModified: Bool = false
     ) async throws -> (Data, HTTPURLResponse) {
         var request = request
         request.setValue(contentType, forHTTPHeaderField: "Accept")

@@ -7,7 +7,9 @@ struct AppDependenciesTests {
     @Test("The pagination demo loads stub episodes and a large cast without UI test flags")
     func paginationDemoFeed() async throws {
         let demo = try #require(UITestEnvironment(arguments: ["-paginationDemo"]))
-        let uiTest = try #require(UITestEnvironment(arguments: ["-uiTesting", "-delayedEpisodeFeed", "-endlessCharacters"]))
+        let uiTest = try #require(
+            UITestEnvironment(arguments: ["-uiTesting", "-delayedEpisodeFeed", "-endlessCharacters"])
+        )
         #expect(demo.cacheDirectory != uiTest.cacheDirectory)
 
         let first = try await demo.api.episodes(page: 1)
@@ -20,5 +22,4 @@ struct AppDependenciesTests {
         let characters = try await demo.api.characters(ids: Array(cast[20..<23]))
         #expect(characters.map(\.id) == [21, 22, 23])
     }
-
 }

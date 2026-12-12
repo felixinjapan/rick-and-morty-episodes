@@ -28,8 +28,11 @@ struct PortraitLoadPolicy {
     /// Returns the URL to evict if the cache is full: the least recently requested, off screen first.
     @discardableResult
     mutating func remember(
-        _ outcome: PortraitResult, for url: URL, at now: ContinuousClock.Instant,
-        requestedAt: Int? = nil, protecting visible: Set<URL> = []
+        _ outcome: PortraitResult,
+        for url: URL,
+        at now: ContinuousClock.Instant,
+        requestedAt: Int? = nil,
+        protecting visible: Set<URL> = []
     ) -> URL? {
         let request = requestedAt ?? self.request(url)
         let retryAfter: ContinuousClock.Instant? = if case .unavailable = outcome {

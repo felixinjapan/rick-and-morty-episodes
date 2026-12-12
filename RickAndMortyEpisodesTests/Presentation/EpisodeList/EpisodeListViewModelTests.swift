@@ -27,7 +27,10 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.episodes.count == 20)
         #expect(viewModel.footer == .loading(page: 2))
         #expect(try await store.loadEpisodes() == EpisodeSnapshot(
-            episodes: viewModel.episodes, nextPage: 2, totalCount: 45, refreshedAt: fixedDate,
+            episodes: viewModel.episodes,
+            nextPage: 2,
+            totalCount: 45,
+            refreshedAt: fixedDate,
             pages: [.init(episodeCount: 20, revision: nil)]
         ))
         #expect(viewModel.lastRefreshedAt == fixedDate)
@@ -37,7 +40,10 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.episodes.map(\.id) == Array(1...45))
         #expect(viewModel.footer == .endReached(count: 45))
         #expect(try await store.loadEpisodes() == EpisodeSnapshot(
-            episodes: viewModel.episodes, nextPage: nil, totalCount: 45, refreshedAt: fixedDate,
+            episodes: viewModel.episodes,
+            nextPage: nil,
+            totalCount: 45,
+            refreshedAt: fixedDate,
             pages: [20, 20, 5].map { .init(episodeCount: $0, revision: nil) }
         ))
     }
@@ -329,7 +335,9 @@ struct EpisodeListViewModelTests {
         let api = makeThreePageAPI()
         let repository = DefaultEpisodeRepository(api: api, store: try .makeUnwritable(), now: { fixedDate })
         var currentDate = fixedDate
-        let viewModel = EpisodeListViewModel(repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { currentDate })
+        let viewModel = EpisodeListViewModel(
+            repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { currentDate }
+        )
         await viewModel.start()
         for _ in 0..<3 { await viewModel.loadNextPage() }
         try #require(viewModel.episodes.count == 45)
@@ -347,7 +355,9 @@ struct EpisodeListViewModelTests {
         await api.holdPage(3, until: gate)
         let store = SwiftDataStore.makeTemporary()
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
-        let viewModel = EpisodeListViewModel(repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { fixedDate })
+        let viewModel = EpisodeListViewModel(
+            repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { fixedDate }
+        )
         await viewModel.start()
         await viewModel.loadNextPage()
         await viewModel.loadNextPage()
@@ -388,7 +398,9 @@ struct EpisodeListViewModelTests {
         let api = makeThreePageAPI()
         let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
         var currentDate = fixedDate
-        let viewModel = EpisodeListViewModel(repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { currentDate })
+        let viewModel = EpisodeListViewModel(
+            repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { currentDate }
+        )
         await viewModel.start()
         await viewModel.loadNextPage()
         await viewModel.loadNextPage()

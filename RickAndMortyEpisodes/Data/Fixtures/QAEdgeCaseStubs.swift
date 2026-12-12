@@ -59,7 +59,11 @@ extension HTTPTransport {
         @Sendable func count(_ key: String) -> Int {
             counts.withLock { $0[key, default: 0] += 1; return $0[key]! }
         }
-        @Sendable func reply(_ url: URL, status: Int, body: Data = Data(#"{"error":"stub"}"#.utf8)) -> (Data, URLResponse) {
+        @Sendable func reply(
+            _ url: URL,
+            status: Int,
+            body: Data = Data(#"{"error":"stub"}"#.utf8)
+        ) -> (Data, URLResponse) {
             (body, HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
         }
 
@@ -104,7 +108,8 @@ extension HTTPTransport {
             switch results[index]["id"] as? Int {
             case 2: results[index]["air_date"] = NSNull()
             case 3: results[index]["air_date"] = "TBA"
-            case 4: results[index]["name"] = "M. Night Shaym-Aliens! The Extended Director's Cut With A Title Long Enough To Wrap Over Several Lines"
+            case 4: results[index]["name"] = "M. Night Shaym-Aliens! The Extended Director's Cut "
+                + "With A Title Long Enough To Wrap Over Several Lines"
             case 5: results[index]["episode"] = "Special"
             case 6: results[index]["characters"] = [String]()
             case 7:

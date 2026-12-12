@@ -23,7 +23,9 @@ final class CharacterDetailViewModel {
     private let resolveCharacter: () async throws -> CharacterDetails
 
     init(
-        characterID: Int, character: CharacterDetails? = nil, loadThumbnail: @escaping LoadThumbnail,
+        characterID: Int,
+        character: CharacterDetails? = nil,
+        loadThumbnail: @escaping LoadThumbnail,
         exporter: @escaping ExportCharacter,
         resolveCharacter: @escaping () async throws -> CharacterDetails
     ) {

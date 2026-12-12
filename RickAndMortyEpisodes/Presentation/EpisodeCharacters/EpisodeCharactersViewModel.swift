@@ -17,7 +17,9 @@ final class EpisodeCharactersViewModel {
     private let sleep: @Sendable (Duration) async throws -> Void
 
     init(
-        characterIDs: [Int] = [], repository: any CharacterRepository, loadThumbnail: @escaping LoadThumbnail,
+        characterIDs: [Int] = [],
+        repository: any CharacterRepository,
+        loadThumbnail: @escaping LoadThumbnail,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         planner = CastChunkPlanner(characterIDs: characterIDs)
@@ -35,7 +37,9 @@ final class EpisodeCharactersViewModel {
         let nearby = planner.nearbyIDs(for: visibleIDs, padding: 2).subtracting(visibleIDs)
         let portraitIDs = visibleIDs.sorted() + nearby.sorted()
         let visibleURLs = Set(visibleIDs.compactMap { characters[$0]?.imageURL })
-        await portraits.load(for: portraitIDs.compactMap { characters[$0] }, protecting: visibleURLs, using: loadThumbnail)
+        await portraits.load(
+            for: portraitIDs.compactMap { characters[$0] }, protecting: visibleURLs, using: loadThumbnail
+        )
         guard !Task.isCancelled else { return }
         await loadCharacters(in: plan.prefetch, visibleIDs: visibleIDs)
     }

@@ -74,7 +74,9 @@ actor SwiftDataStore {
     }
 
     private func replace<Record: PositionedRecord>(
-        _ type: Record.Type, with values: [Record.Value], in context: ModelContext
+        _ type: Record.Type,
+        with values: [Record.Value],
+        in context: ModelContext
     ) throws {
         let saved = try rows(type, in: context)
         for (record, value) in zip(saved, values) where record.value != value {

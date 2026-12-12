@@ -155,15 +155,18 @@ extension DefaultCharacterRepository {
         now: @escaping @Sendable () -> Date = { fixedDate }
     ) -> DefaultCharacterRepository {
         DefaultCharacterRepository(
-            api: api, store: store,
-            policy: CharacterCachePolicy(maxAge: maxAge), now: now
+            api: api,
+            store: store,
+            policy: CharacterCachePolicy(maxAge: maxAge),
+            now: now
         )
     }
 }
 
 extension DefaultPortraitRepository {
     static func makeTemporary(
-        api: any RickAndMortyAPI, store: PortraitStore = .makeTemporary()
+        api: any RickAndMortyAPI,
+        store: PortraitStore = .makeTemporary()
     ) -> DefaultPortraitRepository {
         DefaultPortraitRepository(api: api, store: store)
     }
@@ -174,8 +177,11 @@ extension DefaultPortraitRepository {
 extension Episode {
     static func make(id: Int) -> Episode {
         Episode(
-            id: id, name: "Episode \(id)", airDate: Date(timeIntervalSince1970: 1_385_942_400),
-            code: "S01E\(id)", characterIDs: [1, 2]
+            id: id,
+            name: "Episode \(id)",
+            airDate: Date(timeIntervalSince1970: 1_385_942_400),
+            code: "S01E\(id)",
+            characterIDs: [1, 2]
         )
     }
 }

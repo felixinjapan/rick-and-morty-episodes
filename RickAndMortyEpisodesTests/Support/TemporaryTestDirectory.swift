@@ -12,7 +12,9 @@ struct TemporaryTestDirectory: SuiteTrait, TestTrait, TestScoping {
     }
 
     func provideScope(
-        for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void
+        for test: Test,
+        testCase: Test.Case?,
+        performing function: @Sendable () async throws -> Void
     ) async throws {
         guard testCase != nil else {
             try await function()

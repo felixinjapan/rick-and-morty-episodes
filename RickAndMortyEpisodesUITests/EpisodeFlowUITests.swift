@@ -82,14 +82,18 @@ final class EpisodeFlowUITests: XCTestCase {
 
     func testOpenedCharacterStaysAvailableOffline() {
         openCharacter(1)
-        XCTAssertTrue(element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5)
+        )
 
         XCTAssertTrue(app.images["characterDetail.portrait"].waitForExistence(timeout: 5))
 
         relaunchOffline()
 
         openCharacter(1)
-        XCTAssertTrue(element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            element(containing: "Rick Sanchez", identifier: "characterDetail.name").waitForExistence(timeout: 5)
+        )
         XCTAssertTrue(app.images["characterDetail.portrait"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.images["characterDetail.portraitUnavailable"].exists)
 

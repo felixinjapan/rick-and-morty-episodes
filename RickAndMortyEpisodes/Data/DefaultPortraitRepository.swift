@@ -33,7 +33,9 @@ actor DefaultPortraitRepository: PortraitRepository {
             // Only validated downloads are saved, so a saved file is an image.
             if let saved = try await store.load(for: url) { return saved }
         } catch {
-            logger.error("Failed to read saved portrait \(character.id): \(error.localizedDescription, privacy: .public)")
+            logger.error(
+                "Failed to read saved portrait \(character.id): \(error.localizedDescription, privacy: .public)"
+            )
         }
         let data = try await translatingErrors(logger: logger) { try await api.portrait(from: url) }
         do {

@@ -124,12 +124,32 @@ struct EpisodeCharactersView: View {
     let cast = screens.makeCast(PreviewData.episode)
     NavigationStack {
         List {
-            EpisodeCharacterRow(id: 1, character: PreviewData.character, isUnavailable: false, portraits: portraits, viewport: .zero) { _ in }
-            EpisodeCharacterRow(id: 2, character: nil, isUnavailable: false, portraits: portraits, viewport: .zero) { _ in }
-            EpisodeCharacterRow(id: 3, character: nil, isUnavailable: true, portraits: portraits, viewport: .zero) { _ in }
+            EpisodeCharacterRow(
+                id: 1,
+                character: PreviewData.character,
+                isUnavailable: false,
+                portraits: portraits,
+                viewport: .zero
+            ) { _ in }
+            EpisodeCharacterRow(
+                id: 2,
+                character: nil,
+                isUnavailable: false,
+                portraits: portraits,
+                viewport: .zero
+            ) { _ in }
+            EpisodeCharacterRow(
+                id: 3,
+                character: nil,
+                isUnavailable: true,
+                portraits: portraits,
+                viewport: .zero
+            ) { _ in }
         }
         .navigationDestination(for: CharacterRoute.self) { route in
-            CharacterDetailView { screens.makeDetail(route) { try await cast.character(id: route.id) } }
+            CharacterDetailView {
+                screens.makeDetail(route) { try await cast.character(id: route.id) }
+            }
         }
         .task { await portraits.load(for: [PreviewData.character], using: portraitLoader) }
     }

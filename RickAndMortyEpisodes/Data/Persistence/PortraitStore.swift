@@ -18,7 +18,10 @@ actor PortraitStore {
     }
 
     private func fileURL(for url: URL) -> URL {
-        let hash = SHA256.hash(data: Data(url.absoluteString.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        let hash = SHA256.hash(data: Data(url.absoluteString.utf8))
+            .prefix(16)
+            .map { String(format: "%02x", $0) }
+            .joined()
         return directory.appending(path: "\(hash).portrait")
     }
 }

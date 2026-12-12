@@ -11,7 +11,9 @@ final class EpisodeCharacterPortraits {
     }
 
     func load(
-        for characters: [CharacterDetails], protecting visible: Set<URL> = [], using loadThumbnail: @escaping LoadThumbnail
+        for characters: [CharacterDetails],
+        protecting visible: Set<URL> = [],
+        using loadThumbnail: @escaping LoadThumbnail
     ) async {
         guard !Task.isCancelled else { return }
         var seen: Set<URL> = []
@@ -46,7 +48,10 @@ final class EpisodeCharacterPortraits {
     }
 
     private func store(
-        _ outcome: PortraitResult, for url: URL, requestedAt request: Int, protecting visible: Set<URL>
+        _ outcome: PortraitResult,
+        for url: URL,
+        requestedAt request: Int,
+        protecting visible: Set<URL>
     ) {
         if let evicted = policy.remember(outcome, for: url, at: .now, requestedAt: request, protecting: visible) {
             slots.removeValue(forKey: evicted)?.phase = .loading

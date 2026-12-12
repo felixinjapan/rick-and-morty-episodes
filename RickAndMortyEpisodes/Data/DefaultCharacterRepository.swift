@@ -68,7 +68,8 @@ actor DefaultCharacterRepository: CharacterRepository {
     }
 
     private func partition(
-        _ ids: [Int], saved: [Int: StoredCharacter]
+        _ ids: [Int],
+        saved: [Int: StoredCharacter]
     ) -> (fresh: [Int: CharacterDetails], stale: [Int: CharacterDetails], toFetch: [Int]) {
         var fresh: [Int: CharacterDetails] = [:]
         var stale: [Int: CharacterDetails] = [:]

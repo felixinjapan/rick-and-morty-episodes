@@ -45,9 +45,13 @@ struct CharacterExporterTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let exporter = CharacterExporter(directory: directory)
         let changed = CharacterDetails(
-            id: CharacterDetails.rick.id, name: CharacterDetails.rick.name, status: .dead,
-            species: CharacterDetails.rick.species, originName: CharacterDetails.rick.originName,
-            episodeCount: CharacterDetails.rick.episodeCount + 1, imageURL: CharacterDetails.rick.imageURL
+            id: CharacterDetails.rick.id,
+            name: CharacterDetails.rick.name,
+            status: .dead,
+            species: CharacterDetails.rick.species,
+            originName: CharacterDetails.rick.originName,
+            episodeCount: CharacterDetails.rick.episodeCount + 1,
+            imageURL: CharacterDetails.rick.imageURL
         )
 
         let first = try exporter.export(.rick)

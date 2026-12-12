@@ -8,20 +8,31 @@ struct SwiftDataStoreTests {
     private let rick = StoredCharacter(details: .rick, savedAt: fixedDate)
     private let morty = StoredCharacter(
         details: CharacterDetails(
-            id: 2, name: "Morty Smith", status: .alive, species: "Human", originName: "unknown",
-            episodeCount: 51, imageURL: nil
+            id: 2,
+            name: "Morty Smith",
+            status: .alive,
+            species: "Human",
+            originName: "unknown",
+            episodeCount: 51,
+            imageURL: nil
         ),
         savedAt: fixedDate
     )
     private let snapshot = EpisodeSnapshot(
-        episodes: (1...25).map(Episode.make), nextPage: 3, totalCount: 45, refreshedAt: fixedDate,
+        episodes: (1...25).map(Episode.make),
+        nextPage: 3,
+        totalCount: 45,
+        refreshedAt: fixedDate,
         pages: [.init(episodeCount: 20, revision: #"W/"6def-abc""#), .init(episodeCount: 5, revision: nil)]
     )
 
     /// A second connection to a saved database, to look at its rows.
     private func makeContext(_ directory: URL) throws -> ModelContext {
         ModelContext(try ModelContainer(
-            for: CachedEpisodeSnapshot.self, CachedEpisode.self, CachedPage.self, CachedCharacter.self,
+            for: CachedEpisodeSnapshot.self,
+            CachedEpisode.self,
+            CachedPage.self,
+            CachedCharacter.self,
             configurations: ModelConfiguration(url: directory.appending(path: SwiftDataStore.fileName))
         ))
     }
@@ -47,7 +58,8 @@ struct SwiftDataStoreTests {
         let directory = SwiftDataStore.makeTemporaryDirectory()
         let store = SwiftDataStore(directory: directory)
         let shorter = EpisodeSnapshot(
-            episodes: [.make(id: 2), .make(id: 1)], refreshedAt: fixedDate,
+            episodes: [.make(id: 2), .make(id: 1)],
+            refreshedAt: fixedDate,
             pages: [.init(episodeCount: 2, revision: nil)]
         )
         try await store.save(snapshot)
@@ -66,7 +78,10 @@ struct SwiftDataStoreTests {
         let directory = SwiftDataStore.makeTemporaryDirectory()
         let store = SwiftDataStore(directory: directory)
         let first = EpisodeSnapshot(
-            episodes: (1...20).map(Episode.make), nextPage: 2, totalCount: 45, refreshedAt: fixedDate,
+            episodes: (1...20).map(Episode.make),
+            nextPage: 2,
+            totalCount: 45,
+            refreshedAt: fixedDate,
             pages: [.init(episodeCount: 20, revision: #"W/"6def-abc""#)]
         )
         try await store.save(first)
@@ -88,7 +103,12 @@ struct SwiftDataStoreTests {
         let store = SwiftDataStore.makeTemporary()
         let stored = StoredCharacter(
             details: CharacterDetails(
-                id: 7, name: "X", status: status, species: "Alien", originName: "Y", episodeCount: 2,
+                id: 7,
+                name: "X",
+                status: status,
+                species: "Alien",
+                originName: "Y",
+                episodeCount: 2,
                 imageURL: URL(string: "https://example.com/7.jpeg")
             ),
             savedAt: fixedDate
@@ -115,8 +135,13 @@ struct SwiftDataStoreTests {
         let store = SwiftDataStore(directory: directory)
         let newer = StoredCharacter(
             details: CharacterDetails(
-                id: 1, name: "Rick", status: .dead, species: "Robot", originName: "Citadel",
-                episodeCount: 52, imageURL: nil
+                id: 1,
+                name: "Rick",
+                status: .dead,
+                species: "Robot",
+                originName: "Citadel",
+                episodeCount: 52,
+                imageURL: nil
             ),
             savedAt: fixedDate.addingTimeInterval(60)
         )

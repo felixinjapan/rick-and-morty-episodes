@@ -58,6 +58,7 @@ struct CharacterDetailContent: View {
             .scaledToFit()
             .foregroundStyle(.tertiary)
             .frame(width: 200, height: 200)
+            .accessibilityHidden(true)
         Text(verbatim: "Character name")
             .font(.title2.bold())
             .redacted(reason: .placeholder)

@@ -21,7 +21,8 @@ struct PortraitLoader {
             try Task.checkCancellation()
             let data = try await repository.portrait(for: character)
             try Task.checkCancellation()
-            return await Self.thumbnail(from: data, maxPixelSize: maxPixelSize).map(PortraitResult.image) ?? .unavailable
+            return await Self.thumbnail(from: data, maxPixelSize: maxPixelSize)
+                .map(PortraitResult.image) ?? .unavailable
         } catch is CancellationError {
             return nil
         } catch {
@@ -36,7 +37,7 @@ struct PortraitLoader {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }

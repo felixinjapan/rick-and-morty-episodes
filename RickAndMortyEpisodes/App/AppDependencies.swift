@@ -14,13 +14,15 @@ enum AppDependencies {
         #if DEBUG
         if let uiTesting = UITestEnvironment(arguments: arguments) {
             return makeRepositories(
-                api: uiTesting.api, cacheDirectory: uiTesting.cacheDirectory,
+                api: uiTesting.api,
+                cacheDirectory: uiTesting.cacheDirectory,
                 characterMaxAge: configuration.characterMaxAge
             )
         }
         if QAEdgeCaseStubs.isEnabled(arguments) {
             return makeRepositories(
-                api: QAEdgeCaseStubs.makeAPI(), cacheDirectory: QAEdgeCaseStubs.cacheDirectory,
+                api: QAEdgeCaseStubs.makeAPI(),
+                cacheDirectory: QAEdgeCaseStubs.cacheDirectory,
                 characterMaxAge: configuration.characterMaxAge
             )
         }

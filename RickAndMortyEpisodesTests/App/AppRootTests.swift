@@ -12,7 +12,9 @@ struct AppRootTests {
                 characters: DefaultCharacterRepository.makeTemporary(api: StubAPI()),
                 portraits: DefaultPortraitRepository.makeTemporary(api: StubAPI())
             ),
-            exporter: CharacterExporter(directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)).export,
+            exporter: CharacterExporter(
+                directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)
+            ).export,
             freshnessInterval: 3600
         )
     }
