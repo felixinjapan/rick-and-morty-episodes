@@ -148,7 +148,10 @@ final class EpisodeFlowUITests: XCTestCase {
         return endOfList
     }
 
-    private func openCharacter(_ id: Int, episodeID: Int = 1) {
+    private func openCharacter(
+        _ id: Int,
+        episodeID: Int = 1
+    ) {
         let episode = app.buttons["episode.row.\(episodeID)"]
         if episode.waitForExistence(timeout: 5) { episode.tap() }
         let character = app.buttons["character.link.\(id)"]
@@ -163,14 +166,20 @@ final class EpisodeFlowUITests: XCTestCase {
         add(attachment)
     }
 
-    private func characterRow(_ id: Int, named name: String) -> XCUIElement {
+    private func characterRow(
+        _ id: Int,
+        named name: String
+    ) -> XCUIElement {
         app.buttons.matching(identifier: "character.link.\(id)")
             .matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
     }
 
     /// `LabeledContent` may expose its label and value as one accessibility element
     /// ("Origin, Earth (C-137)"), so match on containment rather than the exact text.
-    private func element(containing text: String, identifier: String? = nil) -> XCUIElement {
+    private func element(
+        containing text: String,
+        identifier: String? = nil
+    ) -> XCUIElement {
         var query = app.descendants(matching: .any)
         if let identifier {
             query = query.matching(identifier: identifier)

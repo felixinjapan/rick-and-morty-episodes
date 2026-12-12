@@ -79,7 +79,10 @@ struct CharacterDetailContent: View {
         }
     }
 
-    private func detailRow(_ title: LocalizedStringResource, value: Text?) -> some View {
+    private func detailRow(
+        _ title: LocalizedStringResource,
+        value: Text?
+    ) -> some View {
         LabeledContent {
             if let value {
                 value.foregroundStyle(.primary)

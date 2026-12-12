@@ -59,7 +59,10 @@ private extension AppDependencies {
     }
 
     /// The live API, unless a debug build is launched with arguments that ask for stub data.
-    static func makeDataSource(configuration: AppConfiguration, arguments: [String]) -> DataSource {
+    static func makeDataSource(
+        configuration: AppConfiguration,
+        arguments: [String]
+    ) -> DataSource {
         #if DEBUG
         if let uiTesting = UITestEnvironment(arguments: arguments) {
             DataSource(api: uiTesting.api, cacheDirectory: uiTesting.cacheDirectory)
@@ -76,7 +79,10 @@ private extension AppDependencies {
         #endif
     }
 
-    static func makeLiveDataSource(configuration: AppConfiguration, transport: HTTPTransport) -> DataSource {
+    static func makeLiveDataSource(
+        configuration: AppConfiguration,
+        transport: HTTPTransport
+    ) -> DataSource {
         DataSource(
             api: LiveRickAndMortyAPI(baseURL: configuration.apiBaseURL, transport: transport),
             cacheDirectory: .applicationSupportDirectory

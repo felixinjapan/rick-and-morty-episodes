@@ -4,7 +4,10 @@ import Foundation
 struct CharacterCachePolicy: Sendable {
     let maxAge: TimeInterval
 
-    func isFresh(savedAt: Date, now: Date) -> Bool {
+    func isFresh(
+        savedAt: Date,
+        now: Date
+    ) -> Bool {
         now.timeIntervalSince(savedAt) < maxAge
     }
 }

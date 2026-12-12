@@ -19,7 +19,10 @@ struct CastChunkPlanner {
         characterIDs[chunk]
     }
 
-    func nearbyIDs(for visibleIDs: Set<Int>, padding: Int) -> Set<Int> {
+    func nearbyIDs(
+        for visibleIDs: Set<Int>,
+        padding: Int
+    ) -> Set<Int> {
         var nearby = visibleIDs
         for id in visibleIDs {
             guard let index = indices[id] else { continue }

@@ -15,7 +15,10 @@ struct CastRowVisibilityTests {
         (minY: -31, isVisible: false),   // just under half at the top
         (minY: 900, isVisible: false),   // off screen
     ] as [(minY: CGFloat, isVisible: Bool)])
-    func boundaries(minY: CGFloat, isVisible: Bool) {
+    func boundaries(
+        minY: CGFloat,
+        isVisible: Bool
+    ) {
         let row = CGRect(x: 0, y: minY, width: 400, height: 60)
         #expect(CastRowVisibility().isVisible(row, viewport: viewport) == isVisible)
     }

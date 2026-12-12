@@ -12,7 +12,10 @@ private actor GatedRepository: EpisodeRepository {
 
     init(snapshot: EpisodeSnapshot) { self.snapshot = snapshot }
 
-    func hold(reads: Gate?, refreshes: Gate?) {
+    func hold(
+        reads: Gate?,
+        refreshes: Gate?
+    ) {
         readGate = reads
         refreshGate = refreshes
     }

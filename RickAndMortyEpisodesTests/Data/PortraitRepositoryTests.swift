@@ -64,7 +64,10 @@ struct PortraitRepositoryTests {
     }
 
     @Test("A portrait that was never seen fails with a domain error", arguments: apiToDomainErrors)
-    func errorTranslation(apiError: APIError, expected: RepositoryError) async {
+    func errorTranslation(
+        apiError: APIError,
+        expected: RepositoryError
+    ) async {
         let repository = DefaultPortraitRepository.makeTemporary(
             api: StubAPI(portraits: [Self.avatar: .failure(apiError)])
         )

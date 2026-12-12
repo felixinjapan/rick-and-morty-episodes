@@ -15,7 +15,10 @@ struct EpisodeListSeasonGroupTests {
         )
     }
 
-    private func episode(id: Int, code: String) -> Episode {
+    private func episode(
+        id: Int,
+        code: String
+    ) -> Episode {
         Episode(id: id, name: "Episode \(id)", airDate: nil, code: code, characterIDs: [])
     }
 

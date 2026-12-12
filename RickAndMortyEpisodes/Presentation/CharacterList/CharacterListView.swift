@@ -15,7 +15,10 @@ struct CharacterListView: View {
         let retryCount: Int
     }
 
-    init(episode: Episode, screens: CharacterScreens) {
+    init(
+        episode: Episode,
+        screens: CharacterScreens
+    ) {
         self.episode = episode
         self.screens = screens
         _lazyViewModel = State(initialValue: LazyValue { screens.makeCharacterList(episode) })
@@ -101,7 +104,10 @@ struct CharacterListView: View {
         }
     }
 
-    private func updateVisibility(for id: Int, isVisible: Bool) {
+    private func updateVisibility(
+        for id: Int,
+        isVisible: Bool
+    ) {
         if isVisible {
             visibleIDs.insert(id)
         } else {

@@ -24,19 +24,31 @@ actor StubAPI: RickAndMortyAPI {
         self.portraits = portraits
     }
 
-    func setPage(_ page: Int, _ result: Result<EpisodePage, any Error>) {
+    func setPage(
+        _ page: Int,
+        _ result: Result<EpisodePage, any Error>
+    ) {
         pages[page] = result
     }
 
-    func setCharacter(_ id: Int, _ result: Result<CharacterDetails, any Error>) {
+    func setCharacter(
+        _ id: Int,
+        _ result: Result<CharacterDetails, any Error>
+    ) {
         characters[id] = result
     }
 
-    func holdPage(_ page: Int, until gate: Gate?) {
+    func holdPage(
+        _ page: Int,
+        until gate: Gate?
+    ) {
         pageGates[page] = gate
     }
 
-    func setRevision(_ revision: String?, forPage page: Int) {
+    func setRevision(
+        _ revision: String?,
+        forPage page: Int
+    ) {
         revisions[page] = revision
     }
 
@@ -45,7 +57,10 @@ actor StubAPI: RickAndMortyAPI {
         return result
     }
 
-    func episodes(page: Int, ifNoneMatch revision: String?) async throws -> EpisodePage? {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         requestedPages.append(page)
         sentRevisions.append(revision)
         if let gate = pageGates[page] {
@@ -188,7 +203,11 @@ extension Episode {
 
 extension EpisodePage {
     /// `totalCount` is the three-page catalogue of `makeThreePageAPI`.
-    static func make(ids: ClosedRange<Int>, hasNextPage: Bool, totalCount: Int = 45) -> EpisodePage {
+    static func make(
+        ids: ClosedRange<Int>,
+        hasNextPage: Bool,
+        totalCount: Int = 45
+    ) -> EpisodePage {
         EpisodePage(episodes: ids.map(Episode.make), hasNextPage: hasNextPage, totalCount: totalCount)
     }
 }

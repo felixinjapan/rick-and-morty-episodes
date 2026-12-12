@@ -10,7 +10,10 @@ struct FormattingTests {
         ("September 10, 2017", "10/09/2017"),
         ("January 31, 2021", "31/01/2021"),
     ])
-    func airDateFormatting(apiValue: String, expected: String) throws {
+    func airDateFormatting(
+        apiValue: String,
+        expected: String
+    ) throws {
         let date = try #require(AirDateParser.date(from: apiValue))
         #expect(AirDateFormatter.displayString(from: date) == expected)
     }
@@ -21,7 +24,10 @@ struct FormattingTests {
         ("Special", "Special"),
         ("S00E01", "S00E01"),
     ])
-    func spokenCode(code: String, expected: String) {
+    func spokenCode(
+        code: String,
+        expected: String
+    ) {
         let episode = Episode(id: 1, name: "Pilot", airDate: nil, code: code, characterIDs: [])
         #expect(episode.spokenCode == expected)
     }

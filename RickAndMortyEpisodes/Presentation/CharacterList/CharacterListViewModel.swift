@@ -76,7 +76,10 @@ final class CharacterListViewModel {
         return true
     }
 
-    private func loadCharacters(in chunks: [Range<Int>], visibleIDs: Set<Int>) async {
+    private func loadCharacters(
+        in chunks: [Range<Int>],
+        visibleIDs: Set<Int>
+    ) async {
         for chunk in chunks {
             await waitForInFlightBatch()
             guard !Task.isCancelled else { return }

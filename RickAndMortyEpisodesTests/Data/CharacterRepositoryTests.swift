@@ -18,7 +18,10 @@ let apiToDomainErrors: [(APIError, RepositoryError)] = [
 @Suite("Character repository", TemporaryTestDirectory())
 struct CharacterRepositoryTests {
     @Test("Network errors reach callers as domain errors", arguments: apiToDomainErrors)
-    func errorTranslation(apiError: APIError, expected: RepositoryError) async {
+    func errorTranslation(
+        apiError: APIError,
+        expected: RepositoryError
+    ) async {
         let repository = DefaultCharacterRepository.makeTemporary(api: StubAPI(characters: [1: .failure(apiError)]))
         await #expect(throws: expected) {
             try await repository.character(id: 1)

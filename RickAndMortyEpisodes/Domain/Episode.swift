@@ -8,7 +8,13 @@ struct Episode: Identifiable, Hashable, Sendable {
     let code: String
     let characterIDs: [Int]
 
-    init(id: Int, name: String, airDate: Date?, code: String, characterIDs: [Int]) {
+    init(
+        id: Int,
+        name: String,
+        airDate: Date?,
+        code: String,
+        characterIDs: [Int]
+    ) {
         self.id = id
         self.name = name
         self.airDate = airDate

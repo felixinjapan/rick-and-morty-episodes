@@ -6,7 +6,10 @@ struct PortraitLoader {
     private let maxPixelSize: Int
 
     /// The default fits the largest cast portrait: 80 points, or 240 pixels on a 3x display.
-    init(repository: any PortraitRepository, maxPixelSize: Int = 240) {
+    init(
+        repository: any PortraitRepository,
+        maxPixelSize: Int = 240
+    ) {
         self.repository = repository
         self.maxPixelSize = maxPixelSize
     }
@@ -31,7 +34,10 @@ struct PortraitLoader {
     }
 
     @concurrent
-    private static func thumbnail(from data: Data, maxPixelSize: Int) async -> CGImage? {
+    private static func thumbnail(
+        from data: Data,
+        maxPixelSize: Int
+    ) async -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

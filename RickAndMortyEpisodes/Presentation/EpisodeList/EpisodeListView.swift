@@ -5,7 +5,10 @@ struct EpisodeListView: View {
     @State private var lazyViewModel: LazyValue<EpisodeListViewModel>
     private let screens: CharacterScreens
 
-    init(screens: CharacterScreens, makeViewModel: @escaping @MainActor () -> EpisodeListViewModel) {
+    init(
+        screens: CharacterScreens,
+        makeViewModel: @escaping @MainActor () -> EpisodeListViewModel
+    ) {
         self.screens = screens
         _lazyViewModel = State(initialValue: LazyValue(makeViewModel))
     }

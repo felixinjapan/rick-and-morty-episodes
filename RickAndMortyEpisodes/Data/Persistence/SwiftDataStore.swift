@@ -68,7 +68,10 @@ actor SwiftDataStore {
         }
     }
 
-    private func rows<Record: PositionedRecord>(_: Record.Type, in context: ModelContext) throws -> [Record] {
+    private func rows<Record: PositionedRecord>(
+        _: Record.Type,
+        in context: ModelContext
+    ) throws -> [Record] {
         // Sorted here: a `SortDescriptor` can't use a key path through a protocol.
         try context.fetch(FetchDescriptor<Record>()).sorted { $0.position < $1.position }
     }
@@ -90,7 +93,10 @@ actor SwiftDataStore {
         }
     }
 
-    private func records(ids: [Int], in context: ModelContext) throws -> [Int: CachedCharacter] {
+    private func records(
+        ids: [Int],
+        in context: ModelContext
+    ) throws -> [Int: CachedCharacter] {
         let descriptor = FetchDescriptor<CachedCharacter>(
             predicate: #Predicate { ids.contains($0.characterID) }
         )

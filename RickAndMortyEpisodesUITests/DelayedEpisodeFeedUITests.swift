@@ -163,7 +163,10 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Episode \(episodeID)"].exists)
     }
 
-    private func launch(opening episodeID: Int? = nil, arguments: [String] = []) -> XCUIApplication {
+    private func launch(
+        opening episodeID: Int? = nil,
+        arguments: [String] = []
+    ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-resetCache", "-delayedEpisodeFeed"] + arguments

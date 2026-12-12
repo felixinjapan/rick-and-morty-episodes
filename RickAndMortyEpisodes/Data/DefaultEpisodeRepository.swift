@@ -162,7 +162,10 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         return Array(snapshot.pages.prefix { $0.revision != nil })
     }
 
-    private func saveFirstPage(_ firstPage: EpisodePage?, token: UUID) async throws -> EpisodeSnapshot {
+    private func saveFirstPage(
+        _ firstPage: EpisodePage?,
+        token: UUID
+    ) async throws -> EpisodeSnapshot {
         let firstPage = if let firstPage {
             firstPage
         } else {
@@ -182,7 +185,10 @@ actor DefaultEpisodeRepository: EpisodeRepository {
 
     /// Once every response has arrived, the result is saved even if callers cancel while the write
     /// is pending.
-    private func save(_ snapshot: EpisodeSnapshot, token: UUID) async throws -> EpisodeSnapshot {
+    private func save(
+        _ snapshot: EpisodeSnapshot,
+        token: UUID
+    ) async throws -> EpisodeSnapshot {
         refreshGeneration += 1
         latest = snapshot
         await persist(snapshot)

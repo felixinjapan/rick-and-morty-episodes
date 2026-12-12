@@ -12,7 +12,10 @@ actor PortraitStore {
         try CacheFiles.read(fileURL(for: url))
     }
 
-    func save(_ data: Data, for url: URL) throws {
+    func save(
+        _ data: Data,
+        for url: URL
+    ) throws {
         try CacheFiles.prepareDirectory(directory)
         try CacheFiles.write(data, to: fileURL(for: url))
     }

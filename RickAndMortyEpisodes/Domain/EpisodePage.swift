@@ -8,7 +8,12 @@ struct EpisodePage: Sendable, Equatable {
     /// A refresh sends it back to ask whether the page changed.
     let revision: String?
 
-    init(episodes: [Episode], hasNextPage: Bool, totalCount: Int, revision: String? = nil) {
+    init(
+        episodes: [Episode],
+        hasNextPage: Bool,
+        totalCount: Int,
+        revision: String? = nil
+    ) {
         self.episodes = episodes
         self.hasNextPage = hasNextPage
         self.totalCount = totalCount

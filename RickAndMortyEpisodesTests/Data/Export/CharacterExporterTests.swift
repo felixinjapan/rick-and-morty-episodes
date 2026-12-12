@@ -22,7 +22,10 @@ struct CharacterExporterTests {
         ("Rick/Morty: \"C-137\"", "Character-1-Rick-Morty-C-137.txt"),
         ("???", "Character-1-Unknown.txt"),
     ])
-    func fileNames(name: String, expected: String) {
+    func fileNames(
+        name: String,
+        expected: String
+    ) {
         let character = CharacterDetails(
             id: 1, name: name, status: .unknown, species: "", originName: "", episodeCount: 0, imageURL: nil
         )

@@ -10,7 +10,10 @@ actor DefaultPortraitRepository: PortraitRepository {
     private let logger = Logger(category: "DefaultPortraitRepository")
     private var loads: [URL: Task<Data, any Error>] = [:]
 
-    init(api: any RickAndMortyAPI, store: PortraitStore) {
+    init(
+        api: any RickAndMortyAPI,
+        store: PortraitStore
+    ) {
         self.api = api
         self.store = store
     }
@@ -28,7 +31,10 @@ actor DefaultPortraitRepository: PortraitRepository {
         return try await load.value
     }
 
-    private func loadPortrait(for character: CharacterDetails, from url: URL) async throws -> Data {
+    private func loadPortrait(
+        for character: CharacterDetails,
+        from url: URL
+    ) async throws -> Data {
         do {
             // Only validated downloads are saved, so a saved file is an image.
             if let saved = try await store.load(for: url) { return saved }

@@ -10,7 +10,10 @@ struct HTTPTransport: Sendable {
 }
 
 extension URLSession {
-    static func api(requestTimeout: TimeInterval, resourceTimeout: TimeInterval) -> URLSession {
+    static func api(
+        requestTimeout: TimeInterval,
+        resourceTimeout: TimeInterval
+    ) -> URLSession {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = requestTimeout
         configuration.timeoutIntervalForResource = resourceTimeout

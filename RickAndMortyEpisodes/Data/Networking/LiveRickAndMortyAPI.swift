@@ -7,7 +7,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
     private let baseURL: URL
     private let transport: HTTPTransport
 
-    init(baseURL: URL, transport: HTTPTransport) {
+    init(
+        baseURL: URL,
+        transport: HTTPTransport
+    ) {
         self.baseURL = baseURL
         self.transport = transport
     }
@@ -17,7 +20,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return page
     }
 
-    func episodes(page: Int, ifNoneMatch revision: String?) async throws -> EpisodePage? {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         var components = URLComponents(
             url: baseURL.appending(path: "episode"),
             resolvingAgainstBaseURL: false
@@ -74,7 +80,10 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
         return try decode(data, from: url)
     }
 
-    private func decode<Response: Decodable>(_ data: Data, from url: URL) throws -> Response {
+    private func decode<Response: Decodable>(
+        _ data: Data,
+        from url: URL
+    ) throws -> Response {
         do {
             return try JSONDecoder().decode(Response.self, from: data)
         } catch {

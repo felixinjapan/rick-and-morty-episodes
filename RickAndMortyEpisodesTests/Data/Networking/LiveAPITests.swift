@@ -77,7 +77,10 @@ struct LiveAPITests {
     @Test("Character status maps the API's values", arguments: [
         ("Alive", CharacterStatus.alive), ("Dead", .dead), ("unknown", .unknown), ("Zombie", .unknown),
     ])
-    func statusMapping(apiValue: String, expected: CharacterStatus) {
+    func statusMapping(
+        apiValue: String,
+        expected: CharacterStatus
+    ) {
         #expect(CharacterStatus(apiValue: apiValue) == expected)
     }
 

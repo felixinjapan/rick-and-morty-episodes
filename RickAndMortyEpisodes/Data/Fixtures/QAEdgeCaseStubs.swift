@@ -30,7 +30,10 @@ enum QAEdgeCaseStubs {
 
     /// Also reads the `stubEdgeCases` default, so it can be set with
     /// `xcrun simctl spawn <device> defaults write dev.felixinjapan.RickAndMortyEpisodes stubEdgeCases -bool YES`.
-    static func isEnabled(_ arguments: [String], defaults: UserDefaults = .standard) -> Bool {
+    static func isEnabled(
+        _ arguments: [String],
+        defaults: UserDefaults = .standard
+    ) -> Bool {
         arguments.contains("-stubEdgeCases") || defaults.bool(forKey: "stubEdgeCases")
     }
 
@@ -46,7 +49,10 @@ enum QAEdgeCaseStubs {
 }
 
 extension HTTPTransport {
-    static func delayed(_ base: HTTPTransport, by seconds: Double) -> HTTPTransport {
+    static func delayed(
+        _ base: HTTPTransport,
+        by seconds: Double
+    ) -> HTTPTransport {
         guard seconds > 0 else { return base }
         return HTTPTransport { request in
             try await Task.sleep(for: .seconds(seconds))

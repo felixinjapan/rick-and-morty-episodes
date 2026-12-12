@@ -13,7 +13,10 @@ struct PortraitLoadPolicy {
     private var remembered: [URL: Entry] = [:]
     private var requestCount = 0
 
-    func needsLoad(_ url: URL, at now: ContinuousClock.Instant) -> Bool {
+    func needsLoad(
+        _ url: URL,
+        at now: ContinuousClock.Instant
+    ) -> Bool {
         guard let entry = remembered[url] else { return true }
         return entry.retryAfter.map { $0 <= now } ?? false
     }

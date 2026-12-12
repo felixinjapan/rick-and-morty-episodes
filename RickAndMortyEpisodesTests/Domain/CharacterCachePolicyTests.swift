@@ -10,7 +10,10 @@ struct CharacterCachePolicyTests {
     @Test("Details are fresh until they reach the maximum age", arguments: [
         (0.0, true), (3599, true), (3600, false), (7200, false),
     ])
-    func age(elapsed: TimeInterval, expected: Bool) {
+    func age(
+        elapsed: TimeInterval,
+        expected: Bool
+    ) {
         #expect(policy.isFresh(savedAt: savedAt, now: savedAt.addingTimeInterval(elapsed)) == expected)
     }
 }
