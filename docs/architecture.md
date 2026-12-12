@@ -31,7 +31,7 @@ flowchart TD
     Deps -.->|wires| Repos
 ```
 
-Views take only view models. `CharacterScreens` creates the cast and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. The app owns one `AppRoot` and shares its repositories across windows. Each `EpisodeListWindow` keeps its own episode list view model and calls `refreshIfNeeded()` on scene activation. Background refresh is scheduled at the app level. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
+Views take only view models. `CharacterScreens` creates the character list and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. The app owns one `AppRoot` and shares its repositories across windows. Each window's `EpisodeListView` keeps its own episode list view model and calls `refreshIfNeeded()` on scene activation. Background refresh is scheduled at the app level. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
 
 Rules that decide when to ask again are small, pure types, so they are tested without a view model or a store. `Domain` holds only the rules about the data, and imports nothing but Foundation: `CharacterCachePolicy` (details expire after 30 days) and `EpisodeRefreshPolicy` (the list is stale after 12 hours). Rules that only tune how the screens load sit in `Presentation`, next to the screens that use them: `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay after a failure, and how many outcomes to remember) and `CastChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
 
@@ -105,7 +105,7 @@ flowchart TD
     subgraph Main["@MainActor"]
         Views[SwiftUI views]
         ListVM[EpisodeListViewModel]
-        CastVM[EpisodeCharactersViewModel]
+        CharacterListVM[CharacterListViewModel]
         DetailVM[CharacterDetailViewModel]
         Root[AppRoot]
     end
@@ -128,12 +128,12 @@ flowchart TD
     BG["App .backgroundTask<br/>(BackgroundRefresh.perform)"]
 
     Views --> ListVM
-    Views --> CastVM
+    Views --> CharacterListVM
     Views --> DetailVM
     Root --> ListVM
     ListVM -- await --> EpRepo
-    CastVM -- "cast" --> ChRepo
-    CastVM -- "thumbnails" --> Loader
+    CharacterListVM -- "cast" --> ChRepo
+    CharacterListVM -- "thumbnails" --> Loader
     DetailVM -- "character" --> ChRepo
     DetailVM -- "portrait" --> Loader
     DetailVM -- "on share" --> Exporter
@@ -148,7 +148,7 @@ flowchart TD
 ```
 
 - The UI and the background task share the `DefaultEpisodeRepository` actor. Overlapping refresh calls share one request; cancelling any caller cancels it, and the next call starts a new one. The store runs one call at a time, so saves don't overlap.
-- **Paging starts when the placeholder rows are created.** While a page is due, the list ends in redacted placeholder rows. `List` builds them as they near the screen, and their `.task(id: page)` asks for that page. `loadNextPage()` ignores calls while a page is loading, and lets a request already sent finish when the rows scroll away. A generation counter drops results for a list that a refresh has replaced. If the new list still waits for the same page, the view model requests it again.
+- **Paging starts when the placeholder rows are created.** While a page is due, the list ends in redacted placeholder rows. `List` builds them as they near the screen, and the first one's `.task(id: page)` asks for that page. `loadNextPage()` ignores calls while a page is loading, and lets a request already sent finish when the rows scroll away. A generation counter drops results for a list that a refresh has replaced. If the new list still waits for the same page, the view model requests it again.
 - **Refresh errors leave the footer alone.** A failed pull-to-refresh or stale check with rows on screen sets a separate message and the cached list stays usable. A cancelled request shows nothing.
 
 ## Background refresh
@@ -161,7 +161,7 @@ To simulate the task on a device, background the app, pause it in the debugger, 
 e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dev.felixinjapan.RickAndMortyEpisodes.refresh"]
 ```
 
-## Test fixtures
+## Stub data
 
 Debug builds include saved responses for 51 episodes and 826 characters under `Resources/StubData`. Archives leave them out (`DEVELOPMENT_ASSET_PATHS`); a plain Release build still copies them, but nothing reads them outside `#if DEBUG`. UI tests launch with `-uiTesting`, which routes requests through the recorded `LiveRickAndMortyAPI` and uses a dedicated cache. `-resetCache` clears that cache, and `-networkUnavailable` simulates failed requests. These tests run without live network access.
 
@@ -183,7 +183,7 @@ Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode page
 | Requirement | Where |
 |---|---|
 | Episode list (name, air date `dd/mm/yyyy`, code) and "end of list" text | `Presentation/EpisodeList` |
-| Episode → names and portraits with tappable character IDs | `Presentation/EpisodeCharacters` |
+| Episode → names and portraits with tappable character IDs | `Presentation/CharacterList` |
 | Character detail (image, name, status, species, origin, episode count) | `Presentation/CharacterDetail` |
 | Export to a local file other apps can open | `Data/Export/CharacterExporter` |
 | Background refresh | `App/BackgroundRefresh.swift` |

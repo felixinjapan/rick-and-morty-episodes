@@ -1,6 +1,14 @@
 import Foundation
 
 extension Episode {
+    static let placeholder = Episode(
+        id: 0,
+        name: "Episode name",
+        airDate: nil,
+        code: "S00E00",
+        characterIDs: []
+    )
+
     var seasonNumber: Int? { codeNumbers?.season }
 
     /// "Season 1, episode 2" for S01E02, since VoiceOver would spell the code out letter by letter.

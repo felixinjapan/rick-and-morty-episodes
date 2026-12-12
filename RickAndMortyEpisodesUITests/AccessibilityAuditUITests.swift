@@ -19,16 +19,16 @@ final class AccessibilityAuditUITests: XCTestCase {
         try audit()
     }
 
-    func testCast() throws {
+    func testCharacterList() throws {
         app.buttons["episode.row.1"].tap()
-        XCTAssertTrue(castRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(characterRow.waitForExistence(timeout: 5))
         try audit()
     }
 
     func testCharacterDetail() throws {
         app.buttons["episode.row.1"].tap()
-        XCTAssertTrue(castRow.waitForExistence(timeout: 5))
-        castRow.tap()
+        XCTAssertTrue(characterRow.waitForExistence(timeout: 5))
+        characterRow.tap()
         XCTAssertTrue(app.images["characterDetail.portrait"].waitForExistence(timeout: 5))
         try audit()
     }
@@ -45,7 +45,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         try app.performAccessibilityAudit(for: [.elementDetection, .hitRegion, .sufficientElementDescription, .trait])
     }
 
-    private var castRow: XCUIElement {
+    private var characterRow: XCUIElement {
         app.buttons.matching(identifier: "character.link.1")
             .matching(NSPredicate(format: "label CONTAINS %@", "Rick Sanchez")).firstMatch
     }

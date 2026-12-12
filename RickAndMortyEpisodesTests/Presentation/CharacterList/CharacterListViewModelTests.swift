@@ -3,8 +3,8 @@ import Testing
 @testable import RickAndMortyEpisodes
 
 @MainActor
-@Suite("Episode character loading")
-struct EpisodeCharactersViewModelTests {
+@Suite("Character list loading")
+struct CharacterListViewModelTests {
     @Test("A failed portrait shows its placeholder and is not asked for again before the retry delay")
     func portraitFailures() async throws {
         let url = try #require(URL(string: "https://example.com/portrait.png"))
@@ -197,8 +197,8 @@ private func makeViewModel(
     characterIDs: [Int] = [],
     repository: CharacterBatchRecorder,
     sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
-) -> EpisodeCharactersViewModel {
-    EpisodeCharactersViewModel(
+) -> CharacterListViewModel {
+    CharacterListViewModel(
         characterIDs: characterIDs,
         repository: repository,
         loadThumbnail: PortraitLoader(repository: repository).loadThumbnail,

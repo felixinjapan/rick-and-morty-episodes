@@ -86,11 +86,11 @@ struct CharacterDetailView: View {
 @MainActor
 private func characterDetailPreview(networkUnavailable: Bool = false) -> some View {
     let screens = AppDependencies.makePreviewScreens(networkUnavailable: networkUnavailable)
-    let cast = screens.makeCast(PreviewData.episode)
+    let characterList = screens.makeCharacterList(PreviewData.episode)
     return NavigationStack {
         CharacterDetailView {
-            screens.makeDetail(CharacterRoute(id: 1, character: nil)) {
-                try await cast.character(id: 1)
+            screens.makeCharacterDetail(CharacterRoute(id: 1, character: nil)) {
+                try await characterList.character(id: 1)
             }
         }
     }

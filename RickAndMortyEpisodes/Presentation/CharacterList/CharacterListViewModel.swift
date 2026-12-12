@@ -3,8 +3,8 @@ import Observation
 
 @MainActor
 @Observable
-final class EpisodeCharactersViewModel {
-    let portraits = EpisodeCharacterPortraits()
+final class CharacterListViewModel {
+    let portraits = CharacterListPortraits()
     private(set) var characters: [Int: CharacterDetails] = [:]
     private(set) var unavailableIDs: Set<Int> = []
 

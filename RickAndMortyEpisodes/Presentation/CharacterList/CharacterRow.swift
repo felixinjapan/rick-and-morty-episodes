@@ -1,12 +1,12 @@
 import SwiftUI
 
-struct EpisodeCharacterRow: View {
+struct CharacterRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let id: Int
     let character: CharacterDetails?
     let isUnavailable: Bool
-    let portraits: EpisodeCharacterPortraits
+    let portraits: CharacterListPortraits
     let viewport: CGRect
     let visibilityChanged: (Bool) -> Void
     @ScaledMetric(relativeTo: .body) private var portraitSize = 52
@@ -36,7 +36,7 @@ struct EpisodeCharacterRow: View {
         NavigationLink(value: CharacterRoute(id: id, character: character)) {
             label
         }
-        .accessibilityIdentifier(isLoading ? "episodeCharacters.loading.\(id)" : "character.link.\(id)")
+        .accessibilityIdentifier(isLoading ? "characterList.loading.\(id)" : "character.link.\(id)")
         .accessibilityValue(isLoading ? Text(.characterDetailLoading) : Text(verbatim: ""))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character != nil)
         // Runs its action only when the Bool changes, so scrolling doesn't re-render every row.
@@ -87,7 +87,7 @@ struct EpisodeCharacterRow: View {
                 case .unavailable:
                     Text(.characterTitle(id))
                         .font(.headline)
-                    Text(.episodeCharactersUnavailable)
+                    Text(.characterListUnavailable)
                         .font(.subheadline)
                         .foregroundStyle(.primary.opacity(0.7))
                 case .loading:

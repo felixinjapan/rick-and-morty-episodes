@@ -1,22 +1,28 @@
 import SwiftUI
 
 struct EpisodeListView: View {
-    private static let placeholderEpisode = Episode(
-        id: 0, name: "Episode name", airDate: nil, code: "S00E00", characterIDs: []
-    )
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lazyViewModel: LazyValue<EpisodeListViewModel>
+    private let screens: CharacterScreens
 
-    let viewModel: EpisodeListViewModel
-    let screens: CharacterScreens
+    init(
+        screens: CharacterScreens,
+        makeViewModel: @escaping @MainActor () -> EpisodeListViewModel
+    ) {
+        self.screens = screens
+        _lazyViewModel = State(initialValue: LazyValue(makeViewModel))
+    }
+
+    private var viewModel: EpisodeListViewModel { lazyViewModel.value }
 
     var body: some View {
         NavigationStack {
             screenContent
                 .navigationTitle(.episodeListTitle)
                 .navigationDestination(for: Episode.self) { episode in
-                    EpisodeCharactersView(episode: episode, screens: screens)
+                    CharacterListView(episode: episode, screens: screens)
                 }
                 .toolbar {
-                    // A toolbar item, not a floating label, so it stays legible and never covers list rows.
                     if let lastRefreshedAt = viewModel.lastRefreshedAt {
                         ToolbarItem(placement: .status) {
                             LastUpdatedLabel(date: lastRefreshedAt, isRefreshing: viewModel.isRefreshing)
@@ -24,6 +30,9 @@ struct EpisodeListView: View {
                     }
                 }
                 .task { await viewModel.start() }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active { Task { await viewModel.refreshIfNeeded() } }
         }
     }
 
@@ -45,9 +54,8 @@ struct EpisodeListView: View {
     }
 
     @ViewBuilder
-    private var emptyStateOrFooter: some View {
+    private var trailingRows: some View {
         if viewModel.isCatalogueEmpty {
-            // A row, not an overlay, so the list can still be pulled down to refresh.
             ContentUnavailableView {
                 Label(.episodeListEmptyTitle, systemImage: "tv.slash")
             } description: {
@@ -56,16 +64,8 @@ struct EpisodeListView: View {
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("episodeList.empty")
         } else if case .loading(let page) = viewModel.footer {
-            // List creates these rows as they near the screen, so this starts the next page before
-            // the user reaches the bottom.
-            ForEach(0..<8, id: \.self) { row in
-                EpisodeRow(episode: Self.placeholderEpisode)
-                    .redacted(reason: .placeholder)
-                    // VoiceOver reads one loading label instead of every placeholder.
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(viewModel.isLoadingFirstPage ? .episodeListLoading : .episodeListLoadingMore)
-                    .accessibilityHidden(row > 0)
-                    .task(id: page) { await viewModel.loadNextPage() }
+            EpisodeLoadingRows(page: page, isFirstPage: viewModel.isLoadingFirstPage) {
+                await viewModel.loadNextPage()
             }
         } else {
             EpisodeListFooter(footer: viewModel.footer) {
@@ -94,17 +94,20 @@ struct EpisodeListView: View {
                 }
             }
 
-            emptyStateOrFooter
+            trailingRows
         }
         .id(viewModel.listIdentity)
         .refreshable { await viewModel.refresh() }
         .onChange(of: viewModel.refreshErrorMessage) { _, message in
-            // The banner appears above the rows, where VoiceOver focus isn't.
-            guard let message else { return }
-            AccessibilityNotification.Announcement(
-                "\(String(localized: .episodeListRefreshErrorTitle)). \(message)"
-            ).post()
+            if let message { announceRefreshError(message) }
         }
+    }
+
+    /// The banner appears above the rows, where VoiceOver focus isn't.
+    private func announceRefreshError(_ message: String) {
+        AccessibilityNotification.Announcement(
+            "\(String(localized: .episodeListRefreshErrorTitle)). \(message)"
+        ).post()
     }
 }
 
@@ -147,6 +150,6 @@ private func episodeListPreview(networkUnavailable: Bool = false) -> some View {
         exporter: AppDependencies.makePreviewExporter().export,
         freshnessInterval: configuration.freshnessInterval
     )
-    return EpisodeListView(viewModel: root.makeEpisodeListViewModel(), screens: root.characterScreens)
+    return EpisodeListView(screens: root.characterScreens, makeViewModel: root.makeEpisodeListViewModel)
 }
 #endif
