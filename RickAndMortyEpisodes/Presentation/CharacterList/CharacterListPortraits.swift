@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-final class EpisodeCharacterPortraits {
+final class CharacterListPortraits {
     private var slots: [URL: PortraitSlot] = [:]
     private var policy = PortraitLoadPolicy()
 

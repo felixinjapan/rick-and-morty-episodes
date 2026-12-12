@@ -13,7 +13,7 @@ struct EpisodeListView: View {
             screenContent
                 .navigationTitle(.episodeListTitle)
                 .navigationDestination(for: Episode.self) { episode in
-                    EpisodeCharactersView(episode: episode, screens: screens)
+                    CharacterListView(episode: episode, screens: screens)
                 }
                 .toolbar {
                     // A toolbar item, not a floating label, so it stays legible and never covers list rows.

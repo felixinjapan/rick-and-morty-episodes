@@ -1,10 +1,10 @@
 import SwiftUI
 
-struct EpisodeCharactersView: View {
+struct CharacterListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let episode: Episode
     let screens: CharacterScreens
-    @State private var lazyViewModel: LazyValue<EpisodeCharactersViewModel>
+    @State private var lazyViewModel: LazyValue<CharacterListViewModel>
     @State private var visibleIDs: Set<Int> = []
     @State private var viewport: CGRect = .zero
     /// Part of the loading task's identity, so Retry reloads the same visible rows.
@@ -18,10 +18,10 @@ struct EpisodeCharactersView: View {
     init(episode: Episode, screens: CharacterScreens) {
         self.episode = episode
         self.screens = screens
-        _lazyViewModel = State(initialValue: LazyValue { screens.makeCast(episode) })
+        _lazyViewModel = State(initialValue: LazyValue { screens.makeCharacterList(episode) })
     }
 
-    private var viewModel: EpisodeCharactersViewModel { lazyViewModel.value }
+    private var viewModel: CharacterListViewModel { lazyViewModel.value }
 
     var body: some View {
         List {
@@ -29,11 +29,11 @@ struct EpisodeCharactersView: View {
             castSection
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
-        .navigationTitle(.episodeCharactersTitle)
+        .navigationTitle(.characterListTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: CharacterRoute.self) { route in
             CharacterDetailView {
-                screens.makeDetail(route) { try await viewModel.character(id: route.id) }
+                screens.makeCharacterDetail(route) { try await viewModel.character(id: route.id) }
             }
         }
         .task(id: CastLoad(visibleIDs: visibleIDs, retryCount: retryCount)) { [visibleIDs] in
@@ -81,7 +81,7 @@ struct EpisodeCharactersView: View {
     private var castSection: some View {
         Section {
             ForEach(episode.characterIDs, id: \.self) { id in
-                EpisodeCharacterRow(
+                CharacterRow(
                     id: id,
                     character: viewModel.characters[id],
                     isUnavailable: viewModel.unavailableIDs.contains(id),
@@ -92,10 +92,10 @@ struct EpisodeCharactersView: View {
                 }
             }
             if episode.characterIDs.isEmpty {
-                ContentUnavailableView(.episodeCharactersEmpty, systemImage: "person.slash")
+                ContentUnavailableView(.characterListEmpty, systemImage: "person.slash")
             }
         } header: {
-            Text(.episodeCharactersCount(episode.characterIDs.count))
+            Text(.characterListCount(episode.characterIDs.count))
                 .textCase(nil)
                 .foregroundStyle(.primary.opacity(0.7))
         }
@@ -113,32 +113,32 @@ struct EpisodeCharactersView: View {
 #if DEBUG
 #Preview("Characters") {
     NavigationStack {
-        EpisodeCharactersView(episode: PreviewData.episode, screens: AppDependencies.makePreviewScreens())
+        CharacterListView(episode: PreviewData.episode, screens: AppDependencies.makePreviewScreens())
     }
 }
 
 #Preview("Character row states") {
-    let portraits = EpisodeCharacterPortraits()
+    let portraits = CharacterListPortraits()
     let portraitLoader = AppDependencies.makePreviewPortraitLoader()
     let screens = AppDependencies.makePreviewScreens()
-    let cast = screens.makeCast(PreviewData.episode)
+    let characterList = screens.makeCharacterList(PreviewData.episode)
     NavigationStack {
         List {
-            EpisodeCharacterRow(
+            CharacterRow(
                 id: 1,
                 character: PreviewData.character,
                 isUnavailable: false,
                 portraits: portraits,
                 viewport: .zero
             ) { _ in }
-            EpisodeCharacterRow(
+            CharacterRow(
                 id: 2,
                 character: nil,
                 isUnavailable: false,
                 portraits: portraits,
                 viewport: .zero
             ) { _ in }
-            EpisodeCharacterRow(
+            CharacterRow(
                 id: 3,
                 character: nil,
                 isUnavailable: true,
@@ -148,7 +148,7 @@ struct EpisodeCharactersView: View {
         }
         .navigationDestination(for: CharacterRoute.self) { route in
             CharacterDetailView {
-                screens.makeDetail(route) { try await cast.character(id: route.id) }
+                screens.makeCharacterDetail(route) { try await characterList.character(id: route.id) }
             }
         }
         .task { await portraits.load(for: [PreviewData.character], using: portraitLoader) }

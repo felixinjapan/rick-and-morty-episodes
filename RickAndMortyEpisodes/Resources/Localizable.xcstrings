@@ -217,7 +217,7 @@
         }
       }
     },
-    "episodeCharacters.count" : {
+    "characterList.count" : {
       "comment" : "Footer below an episode's character list",
       "extractionState" : "manual",
       "localizations" : {
@@ -241,7 +241,7 @@
         }
       }
     },
-    "episodeCharacters.title" : {
+    "characterList.title" : {
       "comment" : "Navigation title for the characters appearing in an episode",
       "extractionState" : "manual",
       "localizations" : {
@@ -253,7 +253,7 @@
         }
       }
     },
-    "episodeCharacters.unavailable" : {
+    "characterList.unavailable" : {
       "comment" : "Subtitle of a character row whose details couldn't be loaded; tapping the row opens the detail screen, which loads them again",
       "extractionState" : "manual",
       "localizations" : {
@@ -265,7 +265,7 @@
         }
       }
     },
-    "episodeCharacters.empty" : {
+    "characterList.empty" : {
       "comment" : "Shown when an episode lists no characters",
       "extractionState" : "manual",
       "localizations" : {
@@ -277,7 +277,7 @@
         }
       }
     },
-    "episodeCharacters.failedRows" : {
+    "characterList.failedRows" : {
       "comment" : "Bar at the bottom of an episode's character list when some visible rows couldn't load; next to a Retry button",
       "extractionState" : "manual",
       "localizations" : {

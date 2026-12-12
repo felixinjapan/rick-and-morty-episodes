@@ -105,7 +105,7 @@ flowchart TD
     subgraph Main["@MainActor"]
         Views[SwiftUI views]
         ListVM[EpisodeListViewModel]
-        CastVM[EpisodeCharactersViewModel]
+        CharacterListVM[CharacterListViewModel]
         DetailVM[CharacterDetailViewModel]
         Root[AppRoot]
     end
@@ -128,12 +128,12 @@ flowchart TD
     BG["App .backgroundTask<br/>(BackgroundRefresh.perform)"]
 
     Views --> ListVM
-    Views --> CastVM
+    Views --> CharacterListVM
     Views --> DetailVM
     Root --> ListVM
     ListVM -- await --> EpRepo
-    CastVM -- "cast" --> ChRepo
-    CastVM -- "thumbnails" --> Loader
+    CharacterListVM -- "cast" --> ChRepo
+    CharacterListVM -- "thumbnails" --> Loader
     DetailVM -- "character" --> ChRepo
     DetailVM -- "portrait" --> Loader
     DetailVM -- "on share" --> Exporter
@@ -183,7 +183,7 @@ Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode page
 | Requirement | Where |
 |---|---|
 | Episode list (name, air date `dd/mm/yyyy`, code) and "end of list" text | `Presentation/EpisodeList` |
-| Episode → names and portraits with tappable character IDs | `Presentation/EpisodeCharacters` |
+| Episode → names and portraits with tappable character IDs | `Presentation/CharacterList` |
 | Character detail (image, name, status, species, origin, episode count) | `Presentation/CharacterDetail` |
 | Export to a local file other apps can open | `Data/Export/CharacterExporter` |
 | Background refresh | `App/BackgroundRefresh.swift` |

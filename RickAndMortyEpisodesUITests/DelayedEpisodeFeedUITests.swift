@@ -53,7 +53,7 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Couldn't load. Tap to try again"))
 
-        let retry = app.buttons["episodeCharacters.retry"]
+        let retry = app.buttons["characterList.retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         retry.tap()
 
@@ -92,7 +92,7 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         // Row 101 starts the third request.
         // At normal speed the 80% prefetch has already asked for it by the time the row scrolls in,
         // so it fills in at once instead of waiting a second.
-        let loading = app.descendants(matching: .any)["episodeCharacters.loading.101"]
+        let loading = app.descendants(matching: .any)["characterList.loading.101"]
         let loaded = app.buttons["character.link.101"]
         for _ in 0..<40 where !(loading.exists || loaded.exists) {
             app.swipeUp()
@@ -104,7 +104,7 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
     func testShowsCharacterIDsBeforeCharactersLoad() {
         let app = launch(opening: 1)
 
-        let loading = app.buttons["episodeCharacters.loading.1"]
+        let loading = app.buttons["characterList.loading.1"]
         XCTAssertTrue(loading.waitForExistence(timeout: 5))
         XCTAssertTrue(loading.label.contains("Character #1"))
         XCTAssertTrue(loading.isHittable)

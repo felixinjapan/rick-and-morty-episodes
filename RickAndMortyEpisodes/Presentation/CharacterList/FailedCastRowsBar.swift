@@ -21,7 +21,7 @@ struct FailedCastRowsBar: View {
 
     @ViewBuilder private var content: some View {
         Label {
-            Text(.episodeCharactersFailedRows)
+            Text(.characterListFailedRows)
                 .font(.subheadline)
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -29,7 +29,7 @@ struct FailedCastRowsBar: View {
         }
         Button(.commonRetry, action: retry)
             .buttonStyle(.bordered)
-            .accessibilityIdentifier("episodeCharacters.retry")
+            .accessibilityIdentifier("characterList.retry")
     }
 }
 
