@@ -46,15 +46,15 @@ struct CharacterListViewModelTests {
         #expect(episode.characterIDs == [3, 1, 2])
     }
 
-    @Test("The first request is small, and the next 80 follow on their own")
+    @Test("The first 40 load, and the next 40 follow on their own")
     func firstChunkThenSecond() async {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
 
         await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
 
-        #expect(await repository.requests == [Array(1...20), Array(21...100)])
-        #expect(Set(viewModel.characters.keys) == Set(1...100))
+        #expect(await repository.requests == [Array(1...40), Array(41...80)])
+        #expect(Set(viewModel.characters.keys) == Set(1...80))
     }
 
     @Test("Visible portraits load before the prefetch chunk is requested", .timeLimit(.minutes(1)))
@@ -68,10 +68,10 @@ struct CharacterListViewModelTests {
         while await repository.requests.count < 2 { await Task.yield() }
 
         #expect(await repository.portraitRequests == [url])
-        #expect(Set(viewModel.characters.keys) == Set(1...20))
+        #expect(Set(viewModel.characters.keys) == Set(1...40))
         await gate.open()
         await loading.value
-        #expect(Set(viewModel.characters.keys) == Set(1...100))
+        #expect(Set(viewModel.characters.keys) == Set(1...80))
     }
 
     @Test("A short list is complete after one request")
@@ -85,17 +85,17 @@ struct CharacterListViewModelTests {
         #expect(await repository.requests == [Array(1...15)])
     }
 
-    @Test("The next 80 are requested once a row is 80% through the loaded chunk, not before")
+    @Test("Reaching a prefetched chunk requests the one after it, not before")
     func prefetchesNextChunk() async {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...400), repository: repository)
         await viewModel.loadCharacters(visibleIDs: [1])
 
-        await viewModel.loadCharacters(visibleIDs: [84])
-        #expect(await repository.requests == [Array(1...20), Array(21...100)])
+        await viewModel.loadCharacters(visibleIDs: [40])
+        #expect(await repository.requests == [Array(1...40), Array(41...80)])
 
-        await viewModel.loadCharacters(visibleIDs: [85])
-        #expect(await repository.requests == [Array(1...20), Array(21...100), Array(101...180)])
+        await viewModel.loadCharacters(visibleIDs: [41])
+        #expect(await repository.requests == [Array(1...40), Array(41...80), Array(81...120)])
     }
 
     @Test("A far jump loads the chunk around the destination, not the chunks in between")
@@ -110,9 +110,9 @@ struct CharacterListViewModelTests {
         await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
 
         #expect(await repository.requests == [
-            Array(1...20), Array(21...100), Array(4_981...5_060), Array(5_061...5_140),
+            Array(1...40), Array(41...80), Array(5_001...5_040), Array(5_041...5_080), Array(5_081...5_120),
         ])
-        #expect(viewModel.characters.count == 260)
+        #expect(viewModel.characters.count == 200)
     }
 
     @Test("Opening a character from the list reuses loaded details and saves a fallback lookup")
@@ -150,11 +150,13 @@ struct CharacterListViewModelTests {
         await viewModel.loadCharacters(visibleIDs: [599, 600])
         await viewModel.loadCharacters(visibleIDs: [1, 2])
 
-        #expect(await repository.requests == [Array(1...20), Array(21...100), Array(581...660)])
-        #expect(viewModel.characters.count == 180)
+        #expect(await repository.requests == [
+            Array(1...40), Array(41...80), Array(561...600), Array(601...640),
+        ])
+        #expect(viewModel.characters.count == 160)
     }
 
-    @Test("A new viewport waits for the active batch and requests only remaining IDs", .timeLimit(.minutes(1)))
+    @Test("A new viewport waits for the active batch instead of requesting it again", .timeLimit(.minutes(1)))
     func reusesInFlightBatch() async throws {
         let gate = Gate()
         let repository = CharacterBatchRecorder(firstBatchGate: gate, unavailableID: 3)
@@ -169,42 +171,42 @@ struct CharacterListViewModelTests {
         await first.value
         await last.value
 
-        #expect(await repository.requests == [Array(1...20), [3], Array(21...100)])
-        #expect(Set(viewModel.characters.keys) == Set(1...100).subtracting([3]))
+        #expect(await repository.requests == [Array(1...40), Array(41...80)])
+        #expect(Set(viewModel.characters.keys) == Set(1...80).subtracting([3]))
         #expect(viewModel.unavailableIDs == [3])
     }
 
-    @Test("Loading the same visible rows again, as Retry does, recovers rows that failed")
-    func retryRecoversFailedVisibleRows() async throws {
+    @Test("A failed character is not requested again while scrolling")
+    func scrollingDoesNotRetryFailures() async {
         let repository = CharacterBatchRecorder(unavailableID: 2)
         let viewModel = makeViewModel(characterIDs: [1, 2, 3], repository: repository)
 
         await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
-        #expect(viewModel.hasFailedRows(among: [1, 2, 3]))
+        await viewModel.loadCharacters(visibleIDs: [1, 2])
+        await viewModel.loadCharacters(visibleIDs: [2, 3])
+
+        #expect(await repository.requests == [[1, 2, 3]])
+        #expect(viewModel.hasFailedRows(among: [2, 3]))
         #expect(!viewModel.hasFailedRows(among: [1, 3]))
-
-        await repository.setUnavailableID(nil)
-        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
-
-        #expect(await repository.requests == [[1, 2, 3], [2]])
-        #expect(viewModel.characters[2]?.name == "Character 2")
-        #expect(!viewModel.hasFailedRows(among: [1, 2, 3]))
     }
 
-    @Test("A failed row stays marked while it is tried again, so the Retry bar doesn't blink", .timeLimit(.minutes(1)))
-    func failedRowStaysMarkedDuringRetry() async throws {
-        let gate = Gate()
-        let repository = CharacterBatchRecorder(secondBatchGate: gate, unavailableID: 2)
+    @Test("Retry requests only the characters that failed, and shows the bar again if they still fail")
+    func retryRequestsFailedCharacters() async {
+        let repository = CharacterBatchRecorder(unavailableID: 2)
         let viewModel = makeViewModel(characterIDs: [1, 2, 3], repository: repository)
         await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
-        await repository.setUnavailableID(nil)
 
-        let retry = Task { await viewModel.loadCharacters(visibleIDs: [1, 2, 3]) }
-        while await repository.requests.count < 2 { await Task.yield() }
+        viewModel.clearFailures()
+        #expect(!viewModel.hasFailedRows(among: [1, 2, 3]))
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
         #expect(viewModel.hasFailedRows(among: [1, 2, 3]))
 
-        await gate.open()
-        await retry.value
+        await repository.setUnavailableID(nil)
+        viewModel.clearFailures()
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
+
+        #expect(await repository.requests == [[1, 2, 3], [2], [2]])
+        #expect(viewModel.characters[2]?.name == "Character 2")
         #expect(!viewModel.hasFailedRows(among: [1, 2, 3]))
     }
 }

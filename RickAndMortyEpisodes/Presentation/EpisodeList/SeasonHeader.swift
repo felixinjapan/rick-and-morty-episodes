@@ -23,3 +23,15 @@ struct SeasonHeader: View {
         .accessibilityAddTraits(.isHeader)
     }
 }
+
+#if DEBUG
+#Preview {
+    List {
+        Section {
+            EpisodeRow(episode: .preview)
+        } header: {
+            SeasonHeader(season: 1, count: 11)
+        }
+    }
+}
+#endif

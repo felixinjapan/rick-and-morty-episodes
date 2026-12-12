@@ -25,7 +25,6 @@ struct CharacterDetailView: View {
     private var exportButton: some View {
         let label = Label(.characterDetailExport, systemImage: "square.and.arrow.up")
             .labelStyle(.iconOnly)
-        // Both branches share one identifier, so UI tests find the button before the file exists.
         return Group {
             if let file = viewModel.exportFile {
                 ShareLink(item: file, preview: SharePreview(file.title)) { label }
@@ -75,18 +74,10 @@ struct CharacterDetailView: View {
     characterDetailPreview(networkUnavailable: true)
 }
 
-#Preview("Character content") {
-    CharacterDetailContent(
-        id: PreviewData.character.id,
-        character: PreviewData.character,
-        portraitPhase: UIImage(data: RecordedResponses.portrait)?.cgImage.map(CharacterPortraitPhase.loaded) ?? .failed
-    )
-}
-
 @MainActor
 private func characterDetailPreview(networkUnavailable: Bool = false) -> some View {
     let screens = AppDependencies.makePreviewScreens(networkUnavailable: networkUnavailable)
-    let characterList = screens.makeCharacterList(PreviewData.episode)
+    let characterList = screens.makeCharacterList(.preview)
     return NavigationStack {
         CharacterDetailView {
             screens.makeCharacterDetail(CharacterRoute(id: 1, character: nil)) {

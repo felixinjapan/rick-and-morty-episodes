@@ -12,7 +12,6 @@ final class CharacterListViewModel {
     /// The character request that is running, if any.
     /// Others wait for it instead of asking for the same characters again.
     @ObservationIgnored private var inFlight: Task<Void, Never>?
-    @ObservationIgnored private var batchCount = 0
     private let planner: CharacterChunkPlanner
     private let repository: any CharacterRepository
     private let loadThumbnail: LoadThumbnail
@@ -30,11 +29,12 @@ final class CharacterListViewModel {
         self.sleep = sleep
     }
 
+    /// Loads the characters on screen, then their portraits, then the next chunk.
     /// The next chunk loads last, so a prefetch never holds up what is on screen.
     func loadCharacters(visibleIDs: Set<Int>) async {
-        guard await settle(on: visibleIDs) else { return }
+        guard !visibleIDs.isEmpty, await settle() else { return }
         let plan = planner.chunks(for: visibleIDs)
-        await loadCharacters(in: plan.held, visibleIDs: visibleIDs)
+        await loadCharacters(in: plan.visible)
         guard !Task.isCancelled else { return }
         let nearby = planner.nearbyIDs(for: visibleIDs, padding: 2).subtracting(visibleIDs)
         let portraitIDs = visibleIDs.sorted() + nearby.sorted()
@@ -43,14 +43,22 @@ final class CharacterListViewModel {
         await portraits.load(
             for: charactersToLoad, protecting: visibleURLs, using: loadThumbnail
         )
-        guard !Task.isCancelled else { return }
-        await loadCharacters(in: plan.prefetch, visibleIDs: visibleIDs)
+        guard !Task.isCancelled, let nextChunk = plan.prefetch else { return }
+        await loadCharacters(in: [nextChunk])
     }
 
+    /// Whether any character on screen failed to load, which shows the Retry bar.
     func hasFailedRows(among visibleIDs: Set<Int>) -> Bool {
         !unavailableIDs.isDisjoint(with: visibleIDs)
     }
 
+    /// Forgets past failures, so Retry can request those characters again.
+    func clearFailures() {
+        unavailableIDs.removeAll()
+    }
+
+    /// Returns one character for the detail screen, even if its row has not loaded.
+    /// Uses what the list already has or is loading before asking the repository.
     func character(id: Int) async throws -> CharacterDetails {
         if let character = characters[id] { return character }
         await waitForInFlightBatch()
@@ -62,55 +70,45 @@ final class CharacterListViewModel {
         return character
     }
 
-    /// Returns whether to go on loading for these rows.
+    /// Waits for scrolling to stop, and returns whether to go on loading.
     /// SwiftUI cancels the call when the visible IDs change, so only the last viewport of a scroll
     /// gets past the sleep.
-    private func settle(on visibleIDs: Set<Int>) async -> Bool {
-        guard !Task.isCancelled else { return false }
-        guard !visibleIDs.isEmpty else { return false }
-
-        do {
-            try await sleep(hasSettled ? .milliseconds(200) : .milliseconds(35))
-        } catch {
-            return false
-        }
+    private func settle() async -> Bool {
+        try? await sleep(hasSettled ? .milliseconds(200) : .milliseconds(35))
         guard !Task.isCancelled else { return false }
         hasSettled = true
         return true
     }
 
-    private func loadCharacters(
-        in chunks: [Range<Int>],
-        visibleIDs: Set<Int>
-    ) async {
+    /// Requests the characters still missing from each chunk, one chunk at a time.
+    private func loadCharacters(in chunks: [Range<Int>]) async {
         for chunk in chunks {
             await waitForInFlightBatch()
             guard !Task.isCancelled else { return }
-            // A character that failed is tried again only while it is on screen.
-            let missingIDs = planner.ids(in: chunk).filter {
-                characters[$0] == nil && (visibleIDs.contains($0) || !unavailableIDs.contains($0))
-            }
+            let missingIDs = planner.ids(in: chunk).filter(needsLoad)
             guard !missingIDs.isEmpty else { continue }
             await load(missingIDs)
         }
     }
 
+    /// Whether to request a character: one that failed waits for Retry.
+    private func needsLoad(_ id: Int) -> Bool {
+        characters[id] == nil && !unavailableIDs.contains(id)
+    }
+
+    /// Sends one request, stores the results and marks the characters that did not come back.
     private func load(_ missingIDs: [Int]) async {
-        batchCount += 1
-        let batchNumber = batchCount
-        let batch = Task { [weak self, repository] in
+        let batch = Task {
             let loaded = await repository.characters(ids: missingIDs)
-            guard let self else { return }
             characters.merge(loaded) { _, latest in latest }
-            unavailableIDs.subtract(loaded.keys)
             unavailableIDs.formUnion(Set(missingIDs).subtracting(loaded.keys))
-            // Only the newest batch may clear `inFlight`; an older one must not hide a running one.
-            if batchCount == batchNumber { inFlight = nil }
+            inFlight = nil
         }
         inFlight = batch
         await batch.value
     }
 
+    /// Every load waits here first, so only one batch runs at a time.
     /// Loops because another caller may start a batch while this one is suspended.
     private func waitForInFlightBatch() async {
         while let batch = inFlight {

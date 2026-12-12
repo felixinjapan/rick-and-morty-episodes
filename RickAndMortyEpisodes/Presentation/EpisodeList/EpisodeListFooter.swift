@@ -33,3 +33,10 @@ struct EpisodeListFooter: View {
         .padding(.vertical, 12)
     }
 }
+
+#Preview("Failed and end of list") {
+    List {
+        EpisodeListFooter(footer: .failed(message: RepositoryError.offline.userMessage)) {}
+        EpisodeListFooter(footer: .endReached(count: 51)) {}
+    }
+}

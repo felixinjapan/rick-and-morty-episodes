@@ -17,10 +17,10 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
     private var failedPageFour = false
     private var failedCharacterBatch = false
 
-    private static let corruptPortraitID = 9_001
-    private static let missingCharacterID = 9_002
-    private static let unicodeCharacterID = 9_003
-    private static let transientCharacterID = 9_004
+    private let corruptPortraitID = 9_001
+    private let missingCharacterID = 9_002
+    private let unicodeCharacterID = 9_003
+    private let transientCharacterID = 9_004
 
     init(
         characterData: CharacterData,
@@ -49,7 +49,7 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
     }
 
     func character(id: Int) async throws -> CharacterDetails {
-        if characterData == .edgeCases && id == Self.missingCharacterID { throw APIError.http(statusCode: 404) }
+        if characterData == .edgeCases && id == missingCharacterID { throw APIError.http(statusCode: 404) }
         if characterData != .recorded { return makeCharacter(id) }
         return try await recorded.character(id: id)
     }
@@ -57,11 +57,11 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
         logger.info("Requested simulated character batch of \(ids.count): \(ids.first ?? 0)...\(ids.last ?? 0)")
         try await Task.sleep(for: characterDelay)
         if characterData == .edgeCases {
-            if ids.contains(Self.transientCharacterID), !failedCharacterBatch {
+            if ids.contains(transientCharacterID), !failedCharacterBatch {
                 failedCharacterBatch = true
                 throw APIError.http(statusCode: 503)
             }
-            return ids.reversed().filter { $0 != Self.missingCharacterID }.map(makeCharacter)
+            return ids.reversed().filter { $0 != missingCharacterID }.map(makeCharacter)
         }
         if characterData == .endless { return ids.map(makeCharacter) }
         return try await recorded.characters(ids: ids)
@@ -77,10 +77,10 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
             switch episodeID {
             case 2: return []
             case 3: return [
-                Self.missingCharacterID, Self.corruptPortraitID,
-                Self.unicodeCharacterID, Self.unicodeCharacterID, 0, -1,
+                missingCharacterID, corruptPortraitID,
+                unicodeCharacterID, unicodeCharacterID, 0, -1,
             ]
-            case 4: return [Self.transientCharacterID]
+            case 4: return [transientCharacterID]
             default: break
             }
         }
@@ -99,10 +99,10 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
                 imageURL: URL(string: "https://rickandmortyapi.com/api/character/avatar/\(id).jpeg")
             )
         }
-        let name = characterData == .edgeCases && id == Self.unicodeCharacterID
+        let name = characterData == .edgeCases && id == unicodeCharacterID
             ? "偏遠太空站 🛸 " + String(repeating: "مرحبا بالعالم ", count: 16)
             : "Endless Character \(id)"
-        let imageURL = characterData == .edgeCases && id == Self.corruptPortraitID
+        let imageURL = characterData == .edgeCases && id == corruptPortraitID
             ? URL(string: "https://rickandmortyapi.com/api/character/avatar/corrupt.png")
             : nil
         return CharacterDetails(

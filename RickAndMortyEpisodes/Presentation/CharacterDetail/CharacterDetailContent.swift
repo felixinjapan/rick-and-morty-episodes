@@ -37,8 +37,6 @@ struct CharacterDetailContent: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("characterDetail.name")
         HStack(spacing: 6) {
-            // Only the dot carries the color: system green and red are too light to
-            // read as 15 pt text on white, and the label already names the status.
             Image(systemName: "circle.fill")
                 .font(.caption2)
                 .imageScale(.small)
@@ -95,3 +93,13 @@ struct CharacterDetailContent: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+#if DEBUG
+#Preview {
+    CharacterDetailContent(
+        id: CharacterDetails.preview.id,
+        character: .preview,
+        portraitPhase: UIImage(data: RecordedResponses.portrait)?.cgImage.map(CharacterPortraitPhase.loaded) ?? .failed
+    )
+}
+#endif

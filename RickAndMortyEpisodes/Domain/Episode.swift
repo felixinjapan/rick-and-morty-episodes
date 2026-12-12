@@ -23,3 +23,16 @@ struct Episode: Identifiable, Hashable, Sendable {
         self.characterIDs = characterIDs.filter { $0 > 0 && seen.insert($0).inserted }
     }
 }
+
+#if DEBUG
+extension Episode {
+    /// Sample data for SwiftUI previews.
+    static let preview = Episode(
+        id: 1,
+        name: "Pilot",
+        airDate: Date(timeIntervalSince1970: 1_385_942_400),
+        code: "S01E01",
+        characterIDs: [1, 2, 35]
+    )
+}
+#endif

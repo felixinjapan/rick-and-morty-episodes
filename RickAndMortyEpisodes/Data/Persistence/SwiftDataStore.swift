@@ -18,6 +18,7 @@ actor SwiftDataStore {
         self.directory = directory
     }
 
+    /// The saved episode list, or `nil` if there is none.
     func loadEpisodes() throws -> EpisodeSnapshot? {
         try withContext { context in
             guard let list = try context.fetch(FetchDescriptor<CachedEpisodeSnapshot>()).first else { return nil }
@@ -46,6 +47,7 @@ actor SwiftDataStore {
         }
     }
 
+    /// The saved characters among `ids`, keyed by ID.
     func loadCharacters(ids: [Int]) throws -> [Int: StoredCharacter] {
         try withContext { context in
             try records(ids: ids, in: context).mapValues { $0.toDomain() }
@@ -68,6 +70,7 @@ actor SwiftDataStore {
         }
     }
 
+    /// All rows of one kind, in list order.
     private func rows<Record: PositionedRecord>(
         _: Record.Type,
         in context: ModelContext
@@ -94,6 +97,7 @@ actor SwiftDataStore {
         }
     }
 
+    /// The database rows for these characters, keyed by ID.
     private func records(
         ids: [Int],
         in context: ModelContext
@@ -116,6 +120,7 @@ actor SwiftDataStore {
         return try withExtendedLifetime(context) { try body(context) }
     }
 
+    /// Opens the database on first use and keeps it open.
     private func container() throws -> ModelContainer {
         if let openedContainer { return openedContainer }
         let container = try openContainer()

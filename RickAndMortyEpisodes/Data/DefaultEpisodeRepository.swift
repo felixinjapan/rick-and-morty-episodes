@@ -165,6 +165,7 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         return Array(snapshot.pages.prefix { $0.revision != nil })
     }
 
+    /// Restarts the list from page 1, downloading it unless it was just fetched.
     private func saveFirstPage(
         _ firstPage: EpisodePage?,
         token: UUID

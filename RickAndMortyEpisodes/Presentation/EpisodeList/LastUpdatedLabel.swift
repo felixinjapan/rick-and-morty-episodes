@@ -23,3 +23,10 @@ struct LastUpdatedLabel: View {
         .multilineTextAlignment(.center)
     }
 }
+
+#Preview("Idle and refreshing") {
+    VStack(spacing: 24) {
+        LastUpdatedLabel(date: .now, isRefreshing: false)
+        LastUpdatedLabel(date: .now, isRefreshing: true)
+    }
+}

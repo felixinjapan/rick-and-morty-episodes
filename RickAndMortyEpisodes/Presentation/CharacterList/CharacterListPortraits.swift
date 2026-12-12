@@ -10,6 +10,7 @@ final class CharacterListPortraits {
         return slot(for: url).phase
     }
 
+    /// Loads the portraits that are not ready yet, in the order given.
     func load(
         for characters: [CharacterDetails],
         protecting visibleURLs: Set<URL> = [],
@@ -48,6 +49,7 @@ final class CharacterListPortraits {
         return slot
     }
 
+    /// Shows a finished portrait, and drops an old one when there are too many.
     private func store(
         _ outcome: PortraitResult,
         for url: URL,

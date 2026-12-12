@@ -29,14 +29,8 @@ struct EpisodeRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    List {
-        EpisodeRow(episode: Episode(
-            id: 1,
-            name: "Pilot",
-            airDate: Date(timeIntervalSince1970: 1_385_942_400),
-            code: "S01E01",
-            characterIDs: [1, 2]
-        ))
-    }
+    List { EpisodeRow(episode: .preview) }
 }
+#endif

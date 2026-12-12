@@ -23,6 +23,7 @@ actor DefaultCharacterRepository: CharacterRepository {
         self.now = now
     }
 
+    /// Returns the saved character if it is fresh, otherwise downloads it.
     func character(id: Int) async throws -> CharacterDetails {
         let saved = await savedCharacter(id: id)
         if let saved, isFresh(saved) {
@@ -40,6 +41,7 @@ actor DefaultCharacterRepository: CharacterRepository {
         }
     }
 
+    /// Returns the characters, downloading only the missing or out of date ones, in one request.
     func characters(ids: [Int]) async -> [Int: CharacterDetails] {
         guard !ids.isEmpty else { return [:] }
         let sortedIDs = Set(ids).sorted()
@@ -67,6 +69,7 @@ actor DefaultCharacterRepository: CharacterRepository {
         return available
     }
 
+    /// Splits the IDs into fresh, out of date, and the ones to fetch (missing or out of date).
     private func partition(
         _ ids: [Int],
         saved: [Int: StoredCharacter]
@@ -95,6 +98,7 @@ actor DefaultCharacterRepository: CharacterRepository {
         await savedCharacters(ids: [id])[id]
     }
 
+    /// Looks in memory first, then in the database.
     private func savedCharacters(ids: [Int]) async -> [Int: StoredCharacter] {
         var saved: [Int: StoredCharacter] = [:]
         var uncached: [Int] = []

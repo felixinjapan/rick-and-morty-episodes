@@ -2,7 +2,7 @@ import Foundation
 import os
 
 struct LiveRickAndMortyAPI: RickAndMortyAPI {
-    private static let logger = Logger(category: "LiveRickAndMortyAPI")
+    private let logger = Logger(category: "LiveRickAndMortyAPI")
 
     private let baseURL: URL
     private let transport: HTTPTransport
@@ -63,7 +63,7 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
     func portrait(from url: URL) async throws -> Data {
         let (data, _) = try await send(URLRequest(url: url), accepting: "image/*")
         guard ImageValidation.isImage(data) else {
-            Self.logger.error("The portrait from \(url, privacy: .public) is not an image")
+            logger.error("The portrait from \(url, privacy: .public) is not an image")
             throw APIError.decoding
         }
         return data
@@ -90,7 +90,7 @@ struct LiveRickAndMortyAPI: RickAndMortyAPI {
             // The error names the field and type that didn't match, which is what's needed to
             // diagnose an API change.
             // It contains no user data: the API is public.
-            Self.logger.error("""
+            logger.error("""
                 Decoding \(Response.self, privacy: .public) from \(url, privacy: .public) failed: \
                 \(String(describing: error), privacy: .public)
                 """)

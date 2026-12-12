@@ -19,3 +19,7 @@ struct RefreshErrorBanner: View {
         .accessibilityIdentifier("episodeList.refreshError")
     }
 }
+
+#Preview {
+    List { RefreshErrorBanner(message: RepositoryError.offline.userMessage) }
+}

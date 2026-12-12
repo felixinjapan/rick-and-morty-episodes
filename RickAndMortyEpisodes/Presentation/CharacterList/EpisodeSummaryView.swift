@@ -33,6 +33,6 @@ struct EpisodeSummaryView: View {
 
 #if DEBUG
 #Preview {
-    List { EpisodeSummaryView(episode: PreviewData.episode) }
+    List { EpisodeSummaryView(episode: .preview) }
 }
 #endif

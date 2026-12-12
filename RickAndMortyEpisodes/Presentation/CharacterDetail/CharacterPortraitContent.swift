@@ -33,10 +33,10 @@ struct CharacterPortraitContent: View {
 #Preview("Portrait states", traits: .sizeThatFitsLayout) {
     HStack {
         if let image = UIImage(data: RecordedResponses.portrait)?.cgImage {
-            CharacterPortraitContent(name: PreviewData.character.name, size: 52, phase: .loaded(image))
+            CharacterPortraitContent(name: CharacterDetails.preview.name, size: 52, phase: .loaded(image))
         }
-        CharacterPortraitContent(name: PreviewData.character.name, size: 52, phase: .loading)
-        CharacterPortraitContent(name: PreviewData.character.name, size: 52, phase: .failed)
+        CharacterPortraitContent(name: CharacterDetails.preview.name, size: 52, phase: .loading)
+        CharacterPortraitContent(name: CharacterDetails.preview.name, size: 52, phase: .failed)
     }
     .padding()
 }

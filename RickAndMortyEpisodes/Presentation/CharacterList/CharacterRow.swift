@@ -94,3 +94,21 @@ struct CharacterRow: View {
             .foregroundStyle(.primary.opacity(0.7))
     }
 }
+
+#if DEBUG
+#Preview("Loaded, loading and failed") {
+    let portraits = CharacterListPortraits()
+    NavigationStack {
+        List {
+            CharacterRow(id: 1, character: .preview, isUnavailable: false, portraits: portraits)
+            CharacterRow(id: 2, character: nil, isUnavailable: false, portraits: portraits)
+            CharacterRow(id: 3, character: nil, isUnavailable: true, portraits: portraits)
+        }
+        .task {
+            await portraits.load(
+                for: [.preview], using: AppDependencies.makePreviewPortraitLoader()
+            )
+        }
+    }
+}
+#endif

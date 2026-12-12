@@ -4,8 +4,8 @@ import Foundation
 /// It only keeps track; `CharacterListPortraits` holds the images.
 struct PortraitLoadPolicy {
     static let capacity = 128
-    static let concurrentLoads = 3
-    static let retryDelay: Duration = .seconds(30)
+    static let concurrentLoads = 6
+    private let retryDelay: Duration = .seconds(30)
 
     private struct Entry {
         /// When a failed portrait may be tried again, or `nil` if it loaded.
@@ -14,21 +14,23 @@ struct PortraitLoadPolicy {
         var request: Int
     }
 
-    private var remembered: [URL: Entry] = [:]
+    private var entries: [URL: Entry] = [:]
     private var requestCount = 0
 
+    /// Whether a portrait is new, or failed long enough ago to try again.
     func needsLoad(
         _ url: URL,
         at now: ContinuousClock.Instant
     ) -> Bool {
-        guard let entry = remembered[url] else { return true }
+        guard let entry = entries[url] else { return true }
         return entry.retryAfter.map { $0 <= now } ?? false
     }
 
+    /// Notes that a portrait was just asked for, so it counts as recently used.
     @discardableResult
     mutating func request(_ url: URL) -> Int {
         requestCount += 1
-        remembered[url]?.request = requestCount
+        entries[url]?.request = requestCount
         return requestCount
     }
 
@@ -43,20 +45,20 @@ struct PortraitLoadPolicy {
     ) -> URL? {
         let request = requestedAt ?? self.request(url)
         let retryAfter: ContinuousClock.Instant? = if case .unavailable = outcome {
-            now.advanced(by: Self.retryDelay)
+            now.advanced(by: retryDelay)
         } else {
             nil
         }
-        remembered[url] = Entry(retryAfter: retryAfter, request: request)
+        entries[url] = Entry(retryAfter: retryAfter, request: request)
 
-        guard remembered.count > Self.capacity else { return nil }
-        let evicted = remembered.min { left, right in
+        guard entries.count > Self.capacity else { return nil }
+        let evicted = entries.min { left, right in
             let leftVisible = visibleURLs.contains(left.key)
             let rightVisible = visibleURLs.contains(right.key)
             if leftVisible != rightVisible { return !leftVisible }
             return left.value.request < right.value.request
         }?.key
-        if let evicted { remembered[evicted] = nil }
+        if let evicted { entries[evicted] = nil }
         return evicted
     }
 }

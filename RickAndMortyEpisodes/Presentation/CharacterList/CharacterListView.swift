@@ -49,8 +49,11 @@ struct CharacterListView: View {
         let hasFailedRows = viewModel.hasFailedRows(among: characterLoad.visibleIDs)
         return ZStack {
             if hasFailedRows {
-                FailedCharactersBar { characterLoad.retryCount += 1 }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                FailedCharactersBar {
+                    viewModel.clearFailures()
+                    characterLoad.retryCount += 1
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: hasFailedRows)
@@ -82,44 +85,9 @@ struct CharacterListView: View {
 }
 
 #if DEBUG
-#Preview("Characters") {
+#Preview {
     NavigationStack {
-        CharacterListView(episode: PreviewData.episode, screens: AppDependencies.makePreviewScreens())
-    }
-}
-
-#Preview("Character row states") {
-    let portraits = CharacterListPortraits()
-    let portraitLoader = AppDependencies.makePreviewPortraitLoader()
-    let screens = AppDependencies.makePreviewScreens()
-    let characterList = screens.makeCharacterList(PreviewData.episode)
-    NavigationStack {
-        List {
-            CharacterRow(
-                id: 1,
-                character: PreviewData.character,
-                isUnavailable: false,
-                portraits: portraits
-            )
-            CharacterRow(
-                id: 2,
-                character: nil,
-                isUnavailable: false,
-                portraits: portraits
-            )
-            CharacterRow(
-                id: 3,
-                character: nil,
-                isUnavailable: true,
-                portraits: portraits
-            )
-        }
-        .navigationDestination(for: CharacterRoute.self) { route in
-            CharacterDetailView {
-                screens.makeCharacterDetail(route) { try await characterList.character(id: route.id) }
-            }
-        }
-        .task { await portraits.load(for: [PreviewData.character], using: portraitLoader) }
+        CharacterListView(episode: .preview, screens: AppDependencies.makePreviewScreens())
     }
 }
 #endif

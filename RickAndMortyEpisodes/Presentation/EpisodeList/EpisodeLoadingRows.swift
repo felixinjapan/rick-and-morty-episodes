@@ -29,3 +29,7 @@ struct EpisodeLoadingRows: View {
             .redacted(reason: .placeholder)
     }
 }
+
+#Preview {
+    List { EpisodeLoadingRows(page: 1, isFirstPage: true) {} }
+}

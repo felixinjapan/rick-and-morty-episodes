@@ -84,6 +84,7 @@ final class EpisodeListViewModel {
 
     // MARK: - Lifecycle
 
+    /// Runs once per window: shows the saved list, then refreshes it if it is old.
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
@@ -99,6 +100,7 @@ final class EpisodeListViewModel {
         }
     }
 
+    /// Runs when the app becomes active: picks up a newer saved list, and refreshes if it is old.
     func refreshIfNeeded() async {
         guard hasCheckedCache, !isRefreshing else { return }
         let rowsBefore = episodes.count
@@ -118,6 +120,7 @@ final class EpisodeListViewModel {
 
     // MARK: - Paging
 
+    /// Loads the next page and adds it to the list; ignored while a page is already loading.
     func loadNextPage() async {
         guard !isLoadingPage, let requestedPage = nextPage else { return }
         isLoadingPage = true
@@ -151,6 +154,7 @@ final class EpisodeListViewModel {
 
     // MARK: - Refresh
 
+    /// Repeats whichever load failed: the refresh or the next page.
     func retryFailedLoad() async {
         switch loadFailure?.retry {
         case .refresh: await refresh()
@@ -158,6 +162,7 @@ final class EpisodeListViewModel {
         }
     }
 
+    /// Asks the server for changes; the old list stays on screen if this fails.
     func refresh() async {
         activeRefreshCount += 1
         defer { activeRefreshCount -= 1 }
@@ -180,6 +185,7 @@ final class EpisodeListViewModel {
         refreshPolicy.isStale(refreshedAt: lastRefreshedAt, now: now())
     }
 
+    /// Shows a new version of the list and clears the state of the old one.
     private func apply(_ snapshot: EpisodeSnapshot) {
         // Only a new fetch of page 1 makes the data fresh; a page added to the same list doesn't,
         // so a refresh error stays until then.

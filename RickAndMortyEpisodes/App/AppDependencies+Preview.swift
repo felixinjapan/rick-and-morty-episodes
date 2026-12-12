@@ -1,26 +1,6 @@
 #if DEBUG
 import Foundation
 
-enum PreviewData {
-    static let character = CharacterDetails(
-        id: 1,
-        name: "Rick Sanchez",
-        status: .alive,
-        species: "Human",
-        originName: "Earth (C-137)",
-        episodeCount: 51,
-        imageURL: URL(string: "https://rickandmortyapi.com/api/character/avatar/1.jpeg")
-    )
-
-    static let episode = Episode(
-        id: 1,
-        name: "Pilot",
-        airDate: Date(timeIntervalSince1970: 1_385_942_400),
-        code: "S01E01",
-        characterIDs: [1, 2, 35]
-    )
-}
-
 extension AppDependencies {
     static func makePreviewRepositories(
         configuration: AppConfiguration,

@@ -120,25 +120,6 @@ struct EpisodeListView: View {
     episodeListPreview(networkUnavailable: true)
 }
 
-#Preview("Episode list components") {
-    let date = Date(timeIntervalSince1970: 1_385_942_400)
-    List {
-        Section {
-            RefreshErrorBanner(message: RepositoryError.offline.userMessage)
-        } header: {
-            SeasonHeader(season: 1, count: 11)
-        }
-        Section("Pagination") {
-            EpisodeListFooter(footer: .failed(message: RepositoryError.offline.userMessage)) {}
-            EpisodeListFooter(footer: .endReached(count: 51)) {}
-        }
-        Section("Refresh status") {
-            LastUpdatedLabel(date: date, isRefreshing: false)
-            LastUpdatedLabel(date: date, isRefreshing: true)
-        }
-    }
-}
-
 @MainActor
 private func episodeListPreview(networkUnavailable: Bool = false) -> some View {
     let configuration = AppConfiguration.production

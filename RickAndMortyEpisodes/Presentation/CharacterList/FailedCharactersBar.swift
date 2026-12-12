@@ -33,9 +33,7 @@ struct FailedCharactersBar: View {
     }
 }
 
-#if DEBUG
 #Preview {
     List { Text(verbatim: "Row") }
         .overlay(alignment: .bottom) { FailedCharactersBar {} }
 }
-#endif

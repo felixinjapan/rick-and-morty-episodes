@@ -8,7 +8,7 @@ actor DefaultPortraitRepository: PortraitRepository {
     private let api: any RickAndMortyAPI
     private let store: PortraitStore
     private let logger = Logger(category: "DefaultPortraitRepository")
-    private var loads: [URL: Task<Data, any Error>] = [:]
+    private var runningLoads: [URL: Task<Data, any Error>] = [:]
 
     init(
         api: any RickAndMortyAPI,
@@ -22,15 +22,16 @@ actor DefaultPortraitRepository: PortraitRepository {
     /// each `await` and both would miss the saved file.
     func portrait(for character: CharacterDetails) async throws -> Data {
         guard let url = character.imageURL else { throw RepositoryError.notFound }
-        if let running = loads[url] { return try await running.value }
+        if let running = runningLoads[url] { return try await running.value }
         let load = Task<Data, any Error> {
-            defer { loads[url] = nil }
+            defer { runningLoads[url] = nil }
             return try await loadPortrait(for: character, from: url)
         }
-        loads[url] = load
+        runningLoads[url] = load
         return try await load.value
     }
 
+    /// Reads the saved file, or downloads the portrait and saves it.
     private func loadPortrait(
         for character: CharacterDetails,
         from url: URL

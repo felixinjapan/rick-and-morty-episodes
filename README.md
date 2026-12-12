@@ -28,7 +28,7 @@ swiftlint --fix
 In Xcode, select **Pagination Demo** and press Run. It uses generated episodes and characters, and resets its separate demo cache on every run. Each episode page takes one second and each batch of characters three. To change the character delay, edit `-networkDelay 3` in the scheme's launch arguments.
 
 - **Episodes** load 12 at a time. Scroll near the bottom to load more. Page four fails once so you can tap **Retry** and continue.
-- **Characters** load in batches. Open **Episode 1**, which has 10,000 characters, and scroll past the initial 20 rows and then past row 100.
+- **Characters** load in batches. Open **Episode 1**, which has 10,000 characters, and scroll down. They load 40 at a time, one batch ahead of the rows on screen.
 
 ## Features
 
