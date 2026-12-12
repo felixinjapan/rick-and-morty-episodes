@@ -22,7 +22,7 @@ struct RickAndMortyEpisodesApp: App {
 
     var body: some Scene {
         WindowGroup {
-            EpisodeListWindow(
+            EpisodeListView(
                 screens: root.characterScreens,
                 makeViewModel: root.makeEpisodeListViewModel
             )

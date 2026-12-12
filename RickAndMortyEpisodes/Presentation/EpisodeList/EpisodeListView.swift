@@ -5,8 +5,16 @@ struct EpisodeListView: View {
         id: 0, name: "Episode name", airDate: nil, code: "S00E00", characterIDs: []
     )
 
-    let viewModel: EpisodeListViewModel
-    let screens: CharacterScreens
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lazyViewModel: LazyValue<EpisodeListViewModel>
+    private let screens: CharacterScreens
+
+    init(screens: CharacterScreens, makeViewModel: @escaping @MainActor () -> EpisodeListViewModel) {
+        self.screens = screens
+        _lazyViewModel = State(initialValue: LazyValue(makeViewModel))
+    }
+
+    private var viewModel: EpisodeListViewModel { lazyViewModel.value }
 
     var body: some View {
         NavigationStack {
@@ -24,6 +32,9 @@ struct EpisodeListView: View {
                     }
                 }
                 .task { await viewModel.start() }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active { Task { await viewModel.refreshIfNeeded() } }
         }
     }
 
@@ -147,6 +158,6 @@ private func episodeListPreview(networkUnavailable: Bool = false) -> some View {
         exporter: AppDependencies.makePreviewExporter().export,
         freshnessInterval: configuration.freshnessInterval
     )
-    return EpisodeListView(viewModel: root.makeEpisodeListViewModel(), screens: root.characterScreens)
+    return EpisodeListView(screens: root.characterScreens, makeViewModel: root.makeEpisodeListViewModel)
 }
 #endif
