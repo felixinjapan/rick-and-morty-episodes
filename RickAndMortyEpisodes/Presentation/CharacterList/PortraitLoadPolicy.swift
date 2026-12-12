@@ -1,12 +1,16 @@
 import Foundation
 
+/// Decides which portraits to load, and which to drop when there are too many.
+/// It only keeps track; `CharacterListPortraits` holds the images.
 struct PortraitLoadPolicy {
     static let capacity = 128
     static let concurrentLoads = 3
     static let retryDelay: Duration = .seconds(30)
 
     private struct Entry {
+        /// When a failed portrait may be tried again, or `nil` if it loaded.
         let retryAfter: ContinuousClock.Instant?
+        /// When it was last asked for, as a running number; the lowest is dropped first.
         var request: Int
     }
 
@@ -35,7 +39,7 @@ struct PortraitLoadPolicy {
         for url: URL,
         at now: ContinuousClock.Instant,
         requestedAt: Int? = nil,
-        protecting visible: Set<URL> = []
+        protecting visibleURLs: Set<URL> = []
     ) -> URL? {
         let request = requestedAt ?? self.request(url)
         let retryAfter: ContinuousClock.Instant? = if case .unavailable = outcome {
@@ -47,8 +51,8 @@ struct PortraitLoadPolicy {
 
         guard remembered.count > Self.capacity else { return nil }
         let evicted = remembered.min { left, right in
-            let leftVisible = visible.contains(left.key)
-            let rightVisible = visible.contains(right.key)
+            let leftVisible = visibleURLs.contains(left.key)
+            let rightVisible = visibleURLs.contains(right.key)
             if leftVisible != rightVisible { return !leftVisible }
             return left.value.request < right.value.request
         }?.key

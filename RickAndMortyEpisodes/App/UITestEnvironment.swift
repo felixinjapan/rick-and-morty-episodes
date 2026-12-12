@@ -13,14 +13,15 @@ struct UITestEnvironment {
             if arguments.contains("-resetCache") {
                 try? FileManager.default.removeItem(at: cacheDirectory)
             }
-            api = DelayedEpisodeFeed(cast: .endless)
+            let delay = QAEdgeCaseStubs.networkDelay()
+            api = DelayedEpisodeFeed(characterData: .endless, characterDelay: delay > 0 ? .seconds(delay) : nil)
             return
         }
 
         guard arguments.contains("-uiTesting") else { return nil }
         let delayedFeed = arguments.contains("-delayedEpisodeFeed")
         let emptyCatalogue = arguments.contains("-emptyCatalogue")
-        let cast: DelayedEpisodeFeed.Cast = if arguments.contains("-characterEdgeCases") {
+        let characterData: DelayedEpisodeFeed.CharacterData = if arguments.contains("-characterEdgeCases") {
             .edgeCases
         } else if arguments.contains("-endlessCharacters") {
             .endless
@@ -28,7 +29,7 @@ struct UITestEnvironment {
             .recorded
         }
         let cacheName = if delayedFeed {
-            cast.rawValue
+            characterData.rawValue
         } else if emptyCatalogue {
             "Empty Catalogue"
         } else {
@@ -43,7 +44,7 @@ struct UITestEnvironment {
         } else if emptyCatalogue {
             EmptyRickAndMortyAPI()
         } else if delayedFeed {
-            DelayedEpisodeFeed(cast: cast)
+            DelayedEpisodeFeed(characterData: characterData)
         } else {
             LiveRickAndMortyAPI.recorded()
         }

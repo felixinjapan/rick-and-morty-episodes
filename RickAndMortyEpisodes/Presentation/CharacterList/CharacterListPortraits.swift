@@ -12,7 +12,7 @@ final class CharacterListPortraits {
 
     func load(
         for characters: [CharacterDetails],
-        protecting visible: Set<URL> = [],
+        protecting visibleURLs: Set<URL> = [],
         using loadThumbnail: @escaping LoadThumbnail
     ) async {
         guard !Task.isCancelled else { return }
@@ -24,6 +24,7 @@ final class CharacterListPortraits {
             return policy.needsLoad(url, at: now) ? (url, character, request) : nil
         }.makeIterator()
 
+        // Keeps a few downloads running: each one that finishes starts the next.
         await withTaskGroup(of: (URL, PortraitResult, Int)?.self) { group in
             func addNext() {
                 guard let (url, character, request) = pending.next() else { return }
@@ -34,7 +35,7 @@ final class CharacterListPortraits {
                 guard !Task.isCancelled else { return }
                 addNext()
                 if let (url, outcome, request) = result {
-                    store(outcome, for: url, requestedAt: request, protecting: visible)
+                    store(outcome, for: url, requestedAt: request, protecting: visibleURLs)
                 }
             }
         }
@@ -51,10 +52,11 @@ final class CharacterListPortraits {
         _ outcome: PortraitResult,
         for url: URL,
         requestedAt request: Int,
-        protecting visible: Set<URL>
+        protecting visibleURLs: Set<URL>
     ) {
-        if let evicted = policy.remember(outcome, for: url, at: .now, requestedAt: request, protecting: visible) {
+        if let evicted = policy.remember(outcome, for: url, at: .now, requestedAt: request, protecting: visibleURLs) {
             slots.removeValue(forKey: evicted)?.phase = .loading
+            // The new portrait can be the one dropped, if it has already scrolled off screen.
             guard evicted != url else { return }
         }
         let slot = slot(for: url)

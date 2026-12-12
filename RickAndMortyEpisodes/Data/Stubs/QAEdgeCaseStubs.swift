@@ -9,13 +9,13 @@ import os
 //   -stubEdgeCases            Serves the recorded responses from StubData with edge cases mixed in,
 //                             through the real LiveRickAndMortyAPI parsing. Its cache is reset on launch.
 //
-// Edge cases (all in the first page / the Pilot cast, so they are easy to reach):
+// Edge cases (all in the first page / the Pilot's characters, so they are easy to reach):
 //   Episode 2  "Lawnmower Dog"   air_date null               -> unknown air date
 //   Episode 3  "Anatomy Park"    air_date "TBA"              -> unreadable air date
 //   Episode 4                    very long name
 //   Episode 5                    code "Special"              -> "Other episodes" section
-//   Episode 6                    empty cast
-//   Episode 7                    cast + #99999 (missing), a duplicate and a bad URL;
+//   Episode 6                    no characters
+//   Episode 7                    adds #99999 (missing), a duplicate and a bad URL;
 //                                its first character batch fails once with 503 -> Retry bar
 //   Character #35                very long name with emoji and right-to-left text
 //   Character #38                portrait 404                -> placeholder
@@ -119,13 +119,13 @@ extension HTTPTransport {
             case 5: results[index]["episode"] = "Special"
             case 6: results[index]["characters"] = [String]()
             case 7:
-                var cast = results[index]["characters"] as? [String] ?? []
-                cast += [
+                var characters = results[index]["characters"] as? [String] ?? []
+                characters += [
                     "https://rickandmortyapi.com/api/character/99999",
-                    cast.first ?? "",
+                    characters.first ?? "",
                     "not a url",
                 ]
-                results[index]["characters"] = cast
+                results[index]["characters"] = characters
             default: break
             }
         }

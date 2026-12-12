@@ -11,8 +11,8 @@ struct CharacterListViewModelTests {
         let repository = CharacterBatchRecorder(portraitURL: url, firstPortraitError: .serverUnavailable)
         let viewModel = makeViewModel(characterIDs: [1], repository: repository)
 
-        await viewModel.loadVisibleCast(visibleIDs: [1])
-        await viewModel.loadVisibleCast(visibleIDs: [1])
+        await viewModel.loadCharacters(visibleIDs: [1])
+        await viewModel.loadCharacters(visibleIDs: [1])
 
         #expect(await repository.portraitRequests == [url])
         guard case .failed = viewModel.portraits.phase(for: url) else {
@@ -21,16 +21,16 @@ struct CharacterListViewModelTests {
         }
     }
 
-    @Test("Recreated rows can reuse the same portrait from the cast cache")
+    @Test("Recreated rows can reuse the same portrait from the cache")
     func reusesCachedPortrait() async throws {
         let url = try #require(URL(string: "https://example.com/portrait.png"))
         let otherURL = try #require(URL(string: "https://example.com/replacement.png"))
         let repository = CharacterBatchRecorder(portraitURL: url)
         let viewModel = makeViewModel(characterIDs: [1, 2], repository: repository)
 
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2])
-        await viewModel.loadVisibleCast(visibleIDs: [])
-        await viewModel.loadVisibleCast(visibleIDs: [1])
+        await viewModel.loadCharacters(visibleIDs: [1, 2])
+        await viewModel.loadCharacters(visibleIDs: [])
+        await viewModel.loadCharacters(visibleIDs: [1])
 
         #expect(await repository.portraitRequests == [url])
         guard case .loaded = viewModel.portraits.phase(for: url),
@@ -40,8 +40,8 @@ struct CharacterListViewModelTests {
         }
     }
 
-    @Test("Cast IDs keep their original order and discard duplicates and invalid IDs")
-    func normalizesCastIDs() {
+    @Test("Character IDs keep their original order and discard duplicates and invalid IDs")
+    func normalizesCharacterIDs() {
         let episode = Episode(id: 1, name: "Episode", airDate: nil, code: "", characterIDs: [3, 0, 1, -1, 3, 2, 1])
         #expect(episode.characterIDs == [3, 1, 2])
     }
@@ -51,7 +51,7 @@ struct CharacterListViewModelTests {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
 
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
 
         #expect(await repository.requests == [Array(1...20), Array(21...100)])
         #expect(Set(viewModel.characters.keys) == Set(1...100))
@@ -63,7 +63,7 @@ struct CharacterListViewModelTests {
         let gate = Gate()
         let repository = CharacterBatchRecorder(secondBatchGate: gate, portraitURL: url)
         let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
-        let loading = Task { await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3]) }
+        let loading = Task { await viewModel.loadCharacters(visibleIDs: [1, 2, 3]) }
 
         while await repository.requests.count < 2 { await Task.yield() }
 
@@ -74,13 +74,13 @@ struct CharacterListViewModelTests {
         #expect(Set(viewModel.characters.keys) == Set(1...100))
     }
 
-    @Test("A short cast is complete after one request")
-    func shortCast() async {
+    @Test("A short list is complete after one request")
+    func shortList() async {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...15), repository: repository)
 
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2])
-        await viewModel.loadVisibleCast(visibleIDs: [14, 15])
+        await viewModel.loadCharacters(visibleIDs: [1, 2])
+        await viewModel.loadCharacters(visibleIDs: [14, 15])
 
         #expect(await repository.requests == [Array(1...15)])
     }
@@ -89,12 +89,12 @@ struct CharacterListViewModelTests {
     func prefetchesNextChunk() async {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...400), repository: repository)
-        await viewModel.loadVisibleCast(visibleIDs: [1])
+        await viewModel.loadCharacters(visibleIDs: [1])
 
-        await viewModel.loadVisibleCast(visibleIDs: [84])
+        await viewModel.loadCharacters(visibleIDs: [84])
         #expect(await repository.requests == [Array(1...20), Array(21...100)])
 
-        await viewModel.loadVisibleCast(visibleIDs: [85])
+        await viewModel.loadCharacters(visibleIDs: [85])
         #expect(await repository.requests == [Array(1...20), Array(21...100), Array(101...180)])
     }
 
@@ -103,11 +103,11 @@ struct CharacterListViewModelTests {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...10_000), repository: repository)
 
-        await viewModel.loadVisibleCast(visibleIDs: [])
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
-        await viewModel.loadVisibleCast(visibleIDs: [5_001, 5_002, 5_003])
-        await viewModel.loadVisibleCast(visibleIDs: [5_046, 5_047, 5_048])
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
+        await viewModel.loadCharacters(visibleIDs: [])
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
+        await viewModel.loadCharacters(visibleIDs: [5_001, 5_002, 5_003])
+        await viewModel.loadCharacters(visibleIDs: [5_046, 5_047, 5_048])
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
 
         #expect(await repository.requests == [
             Array(1...20), Array(21...100), Array(4_981...5_060), Array(5_061...5_140),
@@ -115,11 +115,11 @@ struct CharacterListViewModelTests {
         #expect(viewModel.characters.count == 260)
     }
 
-    @Test("Opening a character from the cast reuses loaded details and saves a fallback lookup")
-    func opensCharacterFromCast() async throws {
+    @Test("Opening a character from the list reuses loaded details and saves a fallback lookup")
+    func opensCharacterFromList() async throws {
         let repository = CharacterBatchRecorder()
         let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
-        await viewModel.loadVisibleCast(visibleIDs: [4])
+        await viewModel.loadCharacters(visibleIDs: [4])
 
         #expect(try await viewModel.character(id: 8).id == 8)
         #expect(await repository.singleRequests.isEmpty)
@@ -139,16 +139,16 @@ struct CharacterListViewModelTests {
                 await settled.wait()
             }
         }
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2])
+        await viewModel.loadCharacters(visibleIDs: [1, 2])
 
-        let passingRows = Task { await viewModel.loadVisibleCast(visibleIDs: [200, 201]) }
+        let passingRows = Task { await viewModel.loadCharacters(visibleIDs: [200, 201]) }
         await settling.wait()
         passingRows.cancel()
         await settled.open()
         await passingRows.value
 
-        await viewModel.loadVisibleCast(visibleIDs: [599, 600])
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2])
+        await viewModel.loadCharacters(visibleIDs: [599, 600])
+        await viewModel.loadCharacters(visibleIDs: [1, 2])
 
         #expect(await repository.requests == [Array(1...20), Array(21...100), Array(581...660)])
         #expect(viewModel.characters.count == 180)
@@ -159,12 +159,12 @@ struct CharacterListViewModelTests {
         let gate = Gate()
         let repository = CharacterBatchRecorder(firstBatchGate: gate, unavailableID: 3)
         let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
-        let first = Task { await viewModel.loadVisibleCast(visibleIDs: [1, 2]) }
+        let first = Task { await viewModel.loadCharacters(visibleIDs: [1, 2]) }
         while await repository.requests.isEmpty { await Task.yield() }
         #expect(viewModel.unavailableIDs.isEmpty)
 
         first.cancel()
-        let last = Task { await viewModel.loadVisibleCast(visibleIDs: [2, 3]) }
+        let last = Task { await viewModel.loadCharacters(visibleIDs: [2, 3]) }
         await gate.open()
         await first.value
         await last.value
@@ -179,15 +179,32 @@ struct CharacterListViewModelTests {
         let repository = CharacterBatchRecorder(unavailableID: 2)
         let viewModel = makeViewModel(characterIDs: [1, 2, 3], repository: repository)
 
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
         #expect(viewModel.hasFailedRows(among: [1, 2, 3]))
         #expect(!viewModel.hasFailedRows(among: [1, 3]))
 
         await repository.setUnavailableID(nil)
-        await viewModel.loadVisibleCast(visibleIDs: [1, 2, 3])
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
 
         #expect(await repository.requests == [[1, 2, 3], [2]])
         #expect(viewModel.characters[2]?.name == "Character 2")
+        #expect(!viewModel.hasFailedRows(among: [1, 2, 3]))
+    }
+
+    @Test("A failed row stays marked while it is tried again, so the Retry bar doesn't blink", .timeLimit(.minutes(1)))
+    func failedRowStaysMarkedDuringRetry() async throws {
+        let gate = Gate()
+        let repository = CharacterBatchRecorder(secondBatchGate: gate, unavailableID: 2)
+        let viewModel = makeViewModel(characterIDs: [1, 2, 3], repository: repository)
+        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
+        await repository.setUnavailableID(nil)
+
+        let retry = Task { await viewModel.loadCharacters(visibleIDs: [1, 2, 3]) }
+        while await repository.requests.count < 2 { await Task.yield() }
+        #expect(viewModel.hasFailedRows(among: [1, 2, 3]))
+
+        await gate.open()
+        await retry.value
         #expect(!viewModel.hasFailedRows(among: [1, 2, 3]))
     }
 }

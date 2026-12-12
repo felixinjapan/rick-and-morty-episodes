@@ -2,13 +2,13 @@ import XCTest
 
 @MainActor
 final class DelayedEpisodeFeedUITests: XCTestCase {
-    func testEmptyCastShowsNoLoadingRows() {
+    func testEmptyCharacterListShowsNoLoadingRows() {
         let app = launchEdgeCases(episodeID: 2)
         XCTAssertTrue(app.staticTexts["No Characters"].exists)
         XCTAssertFalse(app.progressIndicators.firstMatch.exists)
     }
 
-    func testMixedCastKeepsOrderAndHandlesMissingDetailsAndCorruptPortrait() {
+    func testMixedCharacterListKeepsOrderAndHandlesMissingDetailsAndCorruptPortrait() {
         let app = launchEdgeCases(episodeID: 3)
         let missing = app.buttons["character.link.9002"]
         let corrupt = app.buttons["character.link.9001"]
@@ -37,7 +37,7 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["characterDetail.loadError"].waitForExistence(timeout: 5))
     }
 
-    func testReopeningCastRecoversFromFailedBatch() {
+    func testReopeningCharacterListRecoversFromFailedBatch() {
         let app = launchEdgeCases(episodeID: 4)
         let row = app.buttons["character.link.9004"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -85,7 +85,7 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(loadedRows.allElementsBoundByIndex.contains { $0.isHittable })
     }
 
-    func testEndlessCastFillsInAsYouScroll() {
+    func testEndlessCharacterListFillsInAsYouScroll() {
         let app = launch(opening: 1, arguments: ["-endlessCharacters"])
         XCTAssertTrue(app.staticTexts["Endless Character 1"].waitForExistence(timeout: 5))
 

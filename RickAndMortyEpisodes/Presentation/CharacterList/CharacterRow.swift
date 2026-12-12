@@ -7,12 +7,7 @@ struct CharacterRow: View {
     let character: CharacterDetails?
     let isUnavailable: Bool
     let portraits: CharacterListPortraits
-    let viewport: CGRect
-    let visibilityChanged: (Bool) -> Void
     @ScaledMetric(relativeTo: .body) private var portraitSize = 52
-    /// Kept so `.onAppear` can report it again when a row comes back: the geometry action only runs
-    /// when the answer changes.
-    @State private var isVisible = false
 
     private enum Status {
         case loaded(CharacterDetails)
@@ -29,9 +24,6 @@ struct CharacterRow: View {
     }
 
     var body: some View {
-        // The transform captures a copy so it doesn't capture the view itself.
-        let viewport = viewport
-        let visibility = CastRowVisibility()
         // Tappable while loading: the ID is already known, and the detail screen resolves it itself.
         NavigationLink(value: CharacterRoute(id: id, character: character)) {
             label
@@ -39,15 +31,6 @@ struct CharacterRow: View {
         .accessibilityIdentifier(isLoading ? "characterList.loading.\(id)" : "character.link.\(id)")
         .accessibilityValue(isLoading ? Text(.characterDetailLoading) : Text(verbatim: ""))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character != nil)
-        // Runs its action only when the Bool changes, so scrolling doesn't re-render every row.
-        .onGeometryChange(for: Bool.self) { proxy in
-            visibility.isVisible(proxy.frame(in: .global), viewport: viewport)
-        } action: { visible in
-            isVisible = visible
-            visibilityChanged(visible)
-        }
-        .onAppear { visibilityChanged(isVisible) }
-        .onDisappear { visibilityChanged(false) }
     }
 
     private var label: some View {

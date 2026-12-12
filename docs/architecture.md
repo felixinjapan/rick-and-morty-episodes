@@ -11,7 +11,7 @@ flowchart TD
     end
     subgraph Presentation
         Views[SwiftUI views] --> VM["@MainActor @Observable<br/>view models"]
-        VM --> Loading["PortraitLoader,<br/>load policies, CastChunkPlanner"]
+        VM --> Loading["PortraitLoader,<br/>load policies, CharacterChunkPlanner"]
     end
     subgraph Domain
         Proto["Entities, RepositoryError,<br/>repository protocols,<br/>cache policies"]
@@ -31,9 +31,9 @@ flowchart TD
     Deps -.->|wires| Repos
 ```
 
-Views take only view models. `CharacterScreens` creates the character list and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. The app owns one `AppRoot` and shares its repositories across windows. Each window's `EpisodeListView` keeps its own episode list view model and calls `refreshIfNeeded()` on scene activation. Background refresh is scheduled at the app level. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The cast view model keeps the results per URL, so a finished portrait redraws only its own row.
+Views take only view models. `CharacterScreens` creates the character list and detail view models, so no view holds a repository or the exporter. It wires those view models itself, so `AppRoot` only passes the repositories and the exporter in, and a change to the character screens doesn't touch the root. The app owns one `AppRoot` and shares its repositories across windows. Each window's `EpisodeListView` keeps its own episode list view model and calls `refreshIfNeeded()` on scene activation. Background refresh is scheduled at the app level. `DefaultPortraitRepository` downloads and saves portrait bytes, and `PortraitLoader` in the presentation layer turns them into display-sized images. The view models receive it, and the exporter, as plain function types (`LoadThumbnail`, `ExportCharacter`), because each has one method and one implementation. The character list view model keeps the results per URL, so a finished portrait redraws only its own row.
 
-Rules that decide when to ask again are small, pure types, so they are tested without a view model or a store. `Domain` holds only the rules about the data, and imports nothing but Foundation: `CharacterCachePolicy` (details expire after 30 days) and `EpisodeRefreshPolicy` (the list is stale after 12 hours). Rules that only tune how the screens load sit in `Presentation`, next to the screens that use them: `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay after a failure, and how many outcomes to remember) and `CastChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
+Rules that decide when to ask again are small, pure types, so they are tested without a view model or a store. `Domain` holds only the rules about the data, and imports nothing but Foundation: `CharacterCachePolicy` (details expire after 30 days) and `EpisodeRefreshPolicy` (the list is stale after 12 hours). Rules that only tune how the screens load sit in `Presentation`, next to the screens that use them: `PortraitLoadPolicy` (which portraits to request, the 30-second retry delay after a failure, and how many outcomes to remember) and `CharacterChunkPlanner` (the 20, then 80 chunking). The repositories and view models call them and keep the side effects.
 
 `APIError` is translated to `RepositoryError` in the data layer. `Presentation/Shared/ErrorMessages.swift` maps repository errors to user-facing messages. Cancellation stays silent.
 
@@ -44,7 +44,7 @@ Rules that decide when to ask again are small, pure types, so they are tested wi
 | Revalidate loaded pages with their ETags | An unchanged page costs a 304 with no body, so a refresh keeps the saved list for a few small requests, which fits the background refresh budget. Revisions are saved with the list, so they match the data on disk and survive a relaunch. |
 | Persist episodes and character details with SwiftData, and portraits as files | One database gives transactional saves, and a save writes only the rows that changed. `@Model` classes stay inside `SwiftDataStore`, which maps them to domain values, so views and view models don't use `@Query`. The database is only a cache: one that is readable but won't open, because it is damaged or can't be migrated, is replaced, so there is no migration plan. The store can't tell those from a passing failure, such as a full disk, which would also lose the cache. The trade-off is that SwiftData is slower than writing a small file, and one damaged database loses every saved record, not just one. Portraits are image bytes read by URL, so they stay as files. |
 | `SwiftDataStore` is a plain actor with a new `ModelContext` per call, not `@ModelActor` | `@ModelActor` needs its container up front. Here the database opens on first use, off the main thread, and a failure to open reaches the caller, which carries on without a cache. |
-| Load character details in chunks: 20, then 80, then 80 at a time | The first request is small so the first screen fills quickly, and the next 80 follow at once. Later chunks start when a visible row is 80% through the loaded chunk. A request holds at most 80 IDs, so the URL and response stay small for any cast, and a short cast needs one or two requests. A jump loads the chunk around its destination, not the chunks in between. Later viewports wait 200 ms so a fling can skip rows. Portraits stay lazy: only rows near the viewport start a download. |
+| Load character details in chunks: 20, then 80, then 80 at a time | The first request is small so the first screen fills quickly, and the next 80 follow at once. Later chunks start when a visible row is 80% through the loaded chunk. A request holds at most 80 IDs, so the URL and response stay small for any episode, and a short list needs one or two requests. A jump loads the chunk around its destination, not the chunks in between. Later viewports wait 200 ms so a fling can skip rows. Portraits stay lazy: only rows near the viewport start a download. |
 | Schedule background refresh and check freshness in the foreground | iOS decides whether the background task runs. Checking freshness on launch and return gives the app another chance to refresh while cached episodes stay visible. |
 | Pull to refresh on the episode list only | Character details rarely change. Saved details expire after 30 days, so a character's episode count catches up with new episodes, and they are fetched again the next time they are opened. After a failure, the detail screen offers Retry, and the episode's character list falls back to saved details, retries portraits after 30 seconds, and shows a Retry bar while any visible row has failed, so recovery doesn't depend on scrolling. Character requests skip the iOS HTTP cache, which the API allows to answer for 90 days, so an expired detail is fetched from the server. A forced refresh there would need a cache bypass and its own "last updated" label. |
 | No use-case layer | Each screen calls one repository method, so a use case would only forward the call. Revisit if a screen needs to combine several repositories. |
@@ -70,10 +70,10 @@ A list without page records is refreshed from page 1. The stub feeds send no rev
 
 ## Viewing a character
 
-The character list tracks rows that are at least half visible. After scrolling settles, it requests
-the chunk of the cast that holds them (the first 20 rows, then 80 per chunk), then the portraits of the
+The character list tracks which rows are on screen with `.onAppear` and `.onDisappear`. After scrolling settles, it requests
+the chunk of characters that holds them (the first 20 rows, then 80 per chunk), then the portraits of the
 visible rows, then the next chunk once a row is 80% through its chunk, so a prefetch never delays what is
-on screen. `CastChunkPlanner` holds the chunk sizes and the 80% rule as plain values, so the view model only sequences the loads. It lets any batch already sent finish so its results can be reused. The repository reads
+on screen. `CharacterChunkPlanner` holds the chunk sizes and the 80% rule as plain values, so the view model only sequences the loads. It lets any batch already sent finish so its results can be reused. The repository reads
 cached details first and requests missing or stale IDs. Rows with unavailable details remain tappable
 by ID. The detail screen uses `character(id:)` and shows a Retry button if loading fails.
 
@@ -94,7 +94,7 @@ flowchart TD
 
 `DefaultPortraitRepository`, separate from the character repository, reuses any portrait it has
 saved, regardless of age. Only downloads that decode as images are saved. If the file is missing or unreadable, it downloads and saves a replacement.
-Callers asking for the same portrait at once share one download. At capacity, the cast drops the least recently requested portrait outside the visible rows first.
+Callers asking for the same portrait at once share one download. At capacity, the character list drops the least recently requested portrait outside the visible rows first.
 
 ## Concurrency map
 
@@ -132,7 +132,7 @@ flowchart TD
     Views --> DetailVM
     Root --> ListVM
     ListVM -- await --> EpRepo
-    CharacterListVM -- "cast" --> ChRepo
+    CharacterListVM -- "characters" --> ChRepo
     CharacterListVM -- "thumbnails" --> Loader
     DetailVM -- "character" --> ChRepo
     DetailVM -- "portrait" --> Loader
@@ -165,7 +165,7 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWith
 
 Debug builds include saved responses for 51 episodes and 826 characters under `Resources/StubData`. Archives leave them out (`DEVELOPMENT_ASSET_PATHS`); a plain Release build still copies them, but nothing reads them outside `#if DEBUG`. UI tests launch with `-uiTesting`, which routes requests through the recorded `LiveRickAndMortyAPI` and uses a dedicated cache. `-resetCache` clears that cache, and `-networkUnavailable` simulates failed requests. These tests run without live network access.
 
-Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode pages with a one-second delay per page. Page four fails once with HTTP 503 so the footer's Retry behavior can be exercised. Two more flags change the casts in that feed: `-endlessCharacters` gives episode 1 a cast of 10,000 generated characters, and `-characterEdgeCases` does the same and adds an empty cast (episode 2), a missing character, a corrupt portrait, a long mixed-script name, a duplicate and invalid IDs (episode 3), and a character batch that fails once (episode 4).
+Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode pages with a one-second delay per page. Page four fails once with HTTP 503 so the footer's Retry behavior can be exercised. Two more flags change the characters in that feed: `-endlessCharacters` gives episode 1 a list of 10,000 generated characters, and `-characterEdgeCases` does the same and adds an empty character list (episode 2), a missing character, a corrupt portrait, a long mixed-script name, a duplicate and invalid IDs (episode 3), and a character batch that fails once (episode 4).
 
 `-emptyCatalogue` serves a catalogue with no episodes, so the empty state can be tested.
 

@@ -9,9 +9,11 @@ final class CharacterListViewModel {
     private(set) var unavailableIDs: Set<Int> = []
 
     @ObservationIgnored private var hasSettled = false
+    /// The character request that is running, if any.
+    /// Others wait for it instead of asking for the same characters again.
     @ObservationIgnored private var inFlight: Task<Void, Never>?
     @ObservationIgnored private var batchCount = 0
-    private let planner: CastChunkPlanner
+    private let planner: CharacterChunkPlanner
     private let repository: any CharacterRepository
     private let loadThumbnail: LoadThumbnail
     private let sleep: @Sendable (Duration) async throws -> Void
@@ -22,14 +24,14 @@ final class CharacterListViewModel {
         loadThumbnail: @escaping LoadThumbnail,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
-        planner = CastChunkPlanner(characterIDs: characterIDs)
+        planner = CharacterChunkPlanner(characterIDs: characterIDs)
         self.repository = repository
         self.loadThumbnail = loadThumbnail
         self.sleep = sleep
     }
 
     /// The next chunk loads last, so a prefetch never holds up what is on screen.
-    func loadVisibleCast(visibleIDs: Set<Int>) async {
+    func loadCharacters(visibleIDs: Set<Int>) async {
         guard await settle(on: visibleIDs) else { return }
         let plan = planner.chunks(for: visibleIDs)
         await loadCharacters(in: plan.held, visibleIDs: visibleIDs)
@@ -37,8 +39,9 @@ final class CharacterListViewModel {
         let nearby = planner.nearbyIDs(for: visibleIDs, padding: 2).subtracting(visibleIDs)
         let portraitIDs = visibleIDs.sorted() + nearby.sorted()
         let visibleURLs = Set(visibleIDs.compactMap { characters[$0]?.imageURL })
+        let charactersToLoad = portraitIDs.compactMap { characters[$0] }
         await portraits.load(
-            for: portraitIDs.compactMap { characters[$0] }, protecting: visibleURLs, using: loadThumbnail
+            for: charactersToLoad, protecting: visibleURLs, using: loadThumbnail
         )
         guard !Task.isCancelled else { return }
         await loadCharacters(in: plan.prefetch, visibleIDs: visibleIDs)
@@ -83,24 +86,25 @@ final class CharacterListViewModel {
         for chunk in chunks {
             await waitForInFlightBatch()
             guard !Task.isCancelled else { return }
-            let missing = planner.ids(in: chunk).filter {
+            // A character that failed is tried again only while it is on screen.
+            let missingIDs = planner.ids(in: chunk).filter {
                 characters[$0] == nil && (visibleIDs.contains($0) || !unavailableIDs.contains($0))
             }
-            guard !missing.isEmpty else { continue }
-            await load(missing)
+            guard !missingIDs.isEmpty else { continue }
+            await load(missingIDs)
         }
     }
 
-    private func load(_ missing: [Int]) async {
-        unavailableIDs.subtract(missing)
+    private func load(_ missingIDs: [Int]) async {
         batchCount += 1
         let batchNumber = batchCount
         let batch = Task { [weak self, repository] in
-            let loaded = await repository.characters(ids: missing)
+            let loaded = await repository.characters(ids: missingIDs)
             guard let self else { return }
             characters.merge(loaded) { _, latest in latest }
-            unavailableIDs.formUnion(Set(missing).subtracting(loaded.keys))
-            // Only the newest batch may clear the slot; an older one must not hide a running one.
+            unavailableIDs.subtract(loaded.keys)
+            unavailableIDs.formUnion(Set(missingIDs).subtracting(loaded.keys))
+            // Only the newest batch may clear `inFlight`; an older one must not hide a running one.
             if batchCount == batchNumber { inFlight = nil }
         }
         inFlight = batch

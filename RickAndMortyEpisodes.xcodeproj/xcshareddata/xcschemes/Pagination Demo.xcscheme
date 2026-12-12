@@ -76,6 +76,8 @@
          </CommandLineArgument>
          <CommandLineArgument argument = "-resetCache" isEnabled = "YES">
          </CommandLineArgument>
+         <CommandLineArgument argument = "-networkDelay 3" isEnabled = "YES">
+         </CommandLineArgument>
       </CommandLineArguments>
    </LaunchAction>
    <ProfileAction

@@ -208,6 +208,26 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [1])
     }
 
+    @Test("Opening an episode during the launch refresh doesn't cancel it", .timeLimit(.minutes(1)))
+    func launchRefreshOutlivesTheView() async throws {
+        let api = StubAPI(pages: [1: .success(.make(ids: 2...2, hasNextPage: false, totalCount: 1))])
+        let gate = Gate()
+        await api.holdPage(1, until: gate)
+        let cached = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: fixedDate)
+        let viewModel = makeViewModel(
+            api: api, store: try await .makeTemporary(containing: cached), now: fixedDate.addingTimeInterval(7200)
+        )
+
+        let viewTask = Task { await viewModel.start() }
+        while await api.requestedPages.isEmpty { await Task.yield() }
+        viewTask.cancel()
+        await gate.open()
+        await viewTask.value
+
+        #expect(viewModel.episodes.map(\.id) == [2])
+        #expect(await api.requestedPages == [1])
+    }
+
     @Test("A failed refresh keeps the cached content and shows a banner until a refresh succeeds")
     func failedRefreshKeepsContent() async throws {
         let api = StubAPI(pages: [1: .failure(APIError.offline)])

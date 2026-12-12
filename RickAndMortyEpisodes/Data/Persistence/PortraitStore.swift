@@ -20,6 +20,7 @@ actor PortraitStore {
         try CacheFiles.write(data, to: fileURL(for: url))
     }
 
+    /// Named by a hash, because a URL contains characters that a file name can't.
     private func fileURL(for url: URL) -> URL {
         let hash = SHA256.hash(data: Data(url.absoluteString.utf8))
             .prefix(16)

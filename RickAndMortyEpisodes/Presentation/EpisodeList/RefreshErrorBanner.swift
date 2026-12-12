@@ -10,7 +10,7 @@ struct RefreshErrorBanner: View {
                     .font(.subheadline.weight(.semibold))
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.7))
             }
         } icon: {
             Image(systemName: "wifi.exclamationmark")

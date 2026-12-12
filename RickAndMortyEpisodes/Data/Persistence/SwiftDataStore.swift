@@ -76,6 +76,7 @@ actor SwiftDataStore {
         try context.fetch(FetchDescriptor<Record>()).sorted { $0.position < $1.position }
     }
 
+    /// Compares row by row: updates the ones that changed, adds new ones and deletes leftovers.
     private func replace<Record: PositionedRecord>(
         _ type: Record.Type,
         with values: [Record.Value],

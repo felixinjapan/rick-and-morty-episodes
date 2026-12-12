@@ -7,8 +7,11 @@ actor DefaultEpisodeRepository: EpisodeRepository {
     private let now: @Sendable () -> Date
     private let logger = Logger(category: "DefaultEpisodeRepository")
     private var latest: EpisodeSnapshot?
+    /// Goes up when a refresh replaces the list, so a page still loading for the old list is dropped.
     private var refreshGeneration = 0
 
+    /// The refresh that is running, if any.
+    /// Its token tells a cancelled refresh that a newer one has taken over, so the old one stops.
     private var refresh: (token: UUID, task: Task<EpisodeSnapshot, any Error>)?
     /// How many times `refreshList()` was called; lets tests wait until overlapping callers joined.
     private(set) var refreshCalls = 0
@@ -172,6 +175,7 @@ actor DefaultEpisodeRepository: EpisodeRepository {
             try await translatingErrors(logger: logger) { try await api.episodes(page: 1) }
         }
         guard refresh?.token == token else { throw CancellationError() }
+        // Don't rely on `hasNextPage` alone: an empty page, or one with every episode, is the last.
         let hasMore = firstPage.hasNextPage && !firstPage.episodes.isEmpty
             && firstPage.episodes.count < firstPage.totalCount
         return try await save(EpisodeSnapshot(

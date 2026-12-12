@@ -14,7 +14,7 @@ struct EpisodeListFooter: View {
                 VStack(spacing: 8) {
                     Text(message)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary.opacity(0.7))
                         .multilineTextAlignment(.center)
                     Button(.commonRetry) {
                         Task { await loadNextPage() }
@@ -25,7 +25,7 @@ struct EpisodeListFooter: View {
             case .endReached(let count):
                 Text(.episodeListEndOfList(count))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.7))
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("episodeList.endOfList")
             }

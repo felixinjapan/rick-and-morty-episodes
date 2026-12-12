@@ -2,17 +2,16 @@ import SwiftUI
 
 struct CharacterListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let episode: Episode
-    let screens: CharacterScreens
+    private let episode: Episode
+    private let screens: CharacterScreens
     @State private var lazyViewModel: LazyValue<CharacterListViewModel>
-    @State private var visibleIDs: Set<Int> = []
-    @State private var viewport: CGRect = .zero
-    /// Part of the loading task's identity, so Retry reloads the same visible rows.
-    @State private var retryCount = 0
+    @State private var characterLoad = CharacterLoad()
 
-    private struct CastLoad: Equatable {
-        let visibleIDs: Set<Int>
-        let retryCount: Int
+    /// Loading restarts whenever this changes.
+    private struct CharacterLoad: Equatable {
+        var visibleIDs: Set<Int> = []
+        /// Changes on Retry, so loading restarts even though the same rows are visible.
+        var retryCount = 0
     }
 
     init(
@@ -28,10 +27,9 @@ struct CharacterListView: View {
 
     var body: some View {
         List {
-            episodeSummarySection
-            castSection
+            EpisodeSummaryView(episode: episode)
+            charactersSection
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
         .navigationTitle(.characterListTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: CharacterRoute.self) { route in
@@ -39,60 +37,38 @@ struct CharacterListView: View {
                 screens.makeCharacterDetail(route) { try await viewModel.character(id: route.id) }
             }
         }
-        .task(id: CastLoad(visibleIDs: visibleIDs, retryCount: retryCount)) { [visibleIDs] in
-            await viewModel.loadVisibleCast(visibleIDs: visibleIDs)
+        .task(id: characterLoad) { [characterLoad] in
+            await viewModel.loadCharacters(visibleIDs: characterLoad.visibleIDs)
         }
-        // An overlay, not a safe-area inset: an inset shrinks the viewport, so a failed row at the
-        // bottom edge flips between visible (bar shown) and hidden (bar gone) forever.
-        .contentMargins(.bottom, FailedCastRowsBar.reservedHeight, for: .scrollContent)
-        .overlay(alignment: .bottom) {
-            if viewModel.hasFailedRows(among: visibleIDs) {
-                FailedCastRowsBar { retryCount += 1 }
+        // The space is always reserved, so the list doesn't move when the bar comes and goes.
+        .contentMargins(.bottom, FailedCharactersBar.reservedHeight, for: .scrollContent)
+        .overlay(alignment: .bottom) { failedRowsOverlay }
+    }
+
+    private var failedRowsOverlay: some View {
+        let hasFailedRows = viewModel.hasFailedRows(among: characterLoad.visibleIDs)
+        return ZStack {
+            if hasFailedRows {
+                FailedCharactersBar { characterLoad.retryCount += 1 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: viewModel.hasFailedRows(among: visibleIDs))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: hasFailedRows)
     }
 
-    private var episodeSummarySection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(episode.code)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel(episode.spokenCode)
-                Text(episode.name)
-                    .font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
-                Label {
-                    Text(episode.airedDateLabel)
-                        .monospacedDigit()
-                } icon: {
-                    Image(systemName: "calendar")
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tint)
-                .padding(10)
-                .background(.tint.opacity(0.10), in: .rect(cornerRadius: 12))
-            }
-            .padding(.vertical, 8)
-        }
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-    }
-
-    private var castSection: some View {
+    private var charactersSection: some View {
         Section {
             ForEach(episode.characterIDs, id: \.self) { id in
                 CharacterRow(
                     id: id,
                     character: viewModel.characters[id],
                     isUnavailable: viewModel.unavailableIDs.contains(id),
-                    portraits: viewModel.portraits,
-                    viewport: viewport
-                ) { isVisible in
-                    updateVisibility(for: id, isVisible: isVisible)
-                }
+                    portraits: viewModel.portraits
+                )
+                // Each change restarts the loading task.
+                // The view model waits for scrolling to settle, then fetches only missing characters.
+                .onAppear { characterLoad.visibleIDs.insert(id) }
+                .onDisappear { characterLoad.visibleIDs.remove(id) }
             }
             if episode.characterIDs.isEmpty {
                 ContentUnavailableView(.characterListEmpty, systemImage: "person.slash")
@@ -101,17 +77,6 @@ struct CharacterListView: View {
             Text(.characterListCount(episode.characterIDs.count))
                 .textCase(nil)
                 .foregroundStyle(.primary.opacity(0.7))
-        }
-    }
-
-    private func updateVisibility(
-        for id: Int,
-        isVisible: Bool
-    ) {
-        if isVisible {
-            visibleIDs.insert(id)
-        } else {
-            visibleIDs.remove(id)
         }
     }
 }
@@ -134,23 +99,20 @@ struct CharacterListView: View {
                 id: 1,
                 character: PreviewData.character,
                 isUnavailable: false,
-                portraits: portraits,
-                viewport: .zero
-            ) { _ in }
+                portraits: portraits
+            )
             CharacterRow(
                 id: 2,
                 character: nil,
                 isUnavailable: false,
-                portraits: portraits,
-                viewport: .zero
-            ) { _ in }
+                portraits: portraits
+            )
             CharacterRow(
                 id: 3,
                 character: nil,
                 isUnavailable: true,
-                portraits: portraits,
-                viewport: .zero
-            ) { _ in }
+                portraits: portraits
+            )
         }
         .navigationDestination(for: CharacterRoute.self) { route in
             CharacterDetailView {

@@ -5,7 +5,7 @@ struct PortraitLoader {
     private let repository: any PortraitRepository
     private let maxPixelSize: Int
 
-    /// The default fits the largest cast portrait: 80 points, or 240 pixels on a 3x display.
+    /// The default fits the largest portrait in the character list: 80 points, or 240 pixels on a 3x display.
     init(
         repository: any PortraitRepository,
         maxPixelSize: Int = 240

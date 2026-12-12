@@ -47,7 +47,7 @@ struct CharacterDetailContent: View {
             Text(character.status.title)
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.primary.opacity(0.7))
         .accessibilityIdentifier("characterDetail.status")
     }
 
@@ -92,5 +92,6 @@ struct CharacterDetailContent: View {
         } label: {
             Text(title)
         }
+        .accessibilityElement(children: .combine)
     }
 }

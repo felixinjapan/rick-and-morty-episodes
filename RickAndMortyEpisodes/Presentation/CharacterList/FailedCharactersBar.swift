@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct FailedCastRowsBar: View {
+struct FailedCharactersBar: View {
     /// Space kept below the list's last row so the bar never has to cover it.
     static let reservedHeight: CGFloat = 72
 
@@ -13,7 +13,7 @@ struct FailedCastRowsBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.regularMaterial, in: .capsule)
+        .background(.regularMaterial, in: .rect(cornerRadius: 28))
         .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
@@ -36,6 +36,6 @@ struct FailedCastRowsBar: View {
 #if DEBUG
 #Preview {
     List { Text(verbatim: "Row") }
-        .overlay(alignment: .bottom) { FailedCastRowsBar {} }
+        .overlay(alignment: .bottom) { FailedCharactersBar {} }
 }
 #endif

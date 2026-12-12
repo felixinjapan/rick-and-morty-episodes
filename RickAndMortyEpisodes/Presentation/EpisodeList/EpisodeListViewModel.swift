@@ -39,6 +39,7 @@ final class EpisodeListViewModel {
     private var isLoadingPage = false
     private var hasStarted = false
     private var hasCheckedCache = false
+    /// A count, not a flag: refreshes can overlap, and the indicator stays until the last one ends.
     private var activeRefreshCount = 0
     /// Incremented whenever the list is replaced, so an older page request can ignore its outcome.
     private var listGeneration = 0
@@ -93,13 +94,15 @@ final class EpisodeListViewModel {
         hasCheckedCache = true
 
         if isStale {
-            await refresh()
+            // Its own task, so opening an episode (which cancels the view's `.task`) doesn't cancel the refresh.
+            await Task { await refresh() }.value
         }
     }
 
     func refreshIfNeeded() async {
         guard hasCheckedCache, !isRefreshing else { return }
         let rowsBefore = episodes.count
+        // The background task may have saved a newer list while the app was away.
         if let snapshot = await repository.loadCurrentSnapshot(),
            snapshot.refreshedAt > (lastRefreshedAt ?? .distantPast) {
             apply(snapshot)
