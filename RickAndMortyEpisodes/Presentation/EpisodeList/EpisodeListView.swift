@@ -1,10 +1,6 @@
 import SwiftUI
 
 struct EpisodeListView: View {
-    private static let placeholderEpisode = Episode(
-        id: 0, name: "Episode name", airDate: nil, code: "S00E00", characterIDs: []
-    )
-
     @Environment(\.scenePhase) private var scenePhase
     @State private var lazyViewModel: LazyValue<EpisodeListViewModel>
     private let screens: CharacterScreens
@@ -70,7 +66,7 @@ struct EpisodeListView: View {
             // List creates these rows as they near the screen, so this starts the next page before
             // the user reaches the bottom.
             ForEach(0..<8, id: \.self) { row in
-                EpisodeRow(episode: Self.placeholderEpisode)
+                EpisodeRow(episode: .placeholder)
                     .redacted(reason: .placeholder)
                     // VoiceOver reads one loading label instead of every placeholder.
                     .accessibilityElement(children: .ignore)
