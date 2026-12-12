@@ -23,7 +23,6 @@ struct EpisodeListView: View {
                     CharacterListView(episode: episode, screens: screens)
                 }
                 .toolbar {
-                    // A toolbar item, not a floating label, so it stays legible and never covers list rows.
                     if let lastRefreshedAt = viewModel.lastRefreshedAt {
                         ToolbarItem(placement: .status) {
                             LastUpdatedLabel(date: lastRefreshedAt, isRefreshing: viewModel.isRefreshing)
@@ -55,9 +54,8 @@ struct EpisodeListView: View {
     }
 
     @ViewBuilder
-    private var emptyStateOrFooter: some View {
+    private var trailingRows: some View {
         if viewModel.isCatalogueEmpty {
-            // A row, not an overlay, so the list can still be pulled down to refresh.
             ContentUnavailableView {
                 Label(.episodeListEmptyTitle, systemImage: "tv.slash")
             } description: {
@@ -66,16 +64,8 @@ struct EpisodeListView: View {
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("episodeList.empty")
         } else if case .loading(let page) = viewModel.footer {
-            // List creates these rows as they near the screen, so this starts the next page before
-            // the user reaches the bottom.
-            ForEach(0..<8, id: \.self) { row in
-                EpisodeRow(episode: .placeholder)
-                    .redacted(reason: .placeholder)
-                    // VoiceOver reads one loading label instead of every placeholder.
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(viewModel.isLoadingFirstPage ? .episodeListLoading : .episodeListLoadingMore)
-                    .accessibilityHidden(row > 0)
-                    .task(id: page) { await viewModel.loadNextPage() }
+            EpisodeLoadingRows(page: page, isFirstPage: viewModel.isLoadingFirstPage) {
+                await viewModel.loadNextPage()
             }
         } else {
             EpisodeListFooter(footer: viewModel.footer) {
@@ -104,17 +94,20 @@ struct EpisodeListView: View {
                 }
             }
 
-            emptyStateOrFooter
+            trailingRows
         }
         .id(viewModel.listIdentity)
         .refreshable { await viewModel.refresh() }
         .onChange(of: viewModel.refreshErrorMessage) { _, message in
-            // The banner appears above the rows, where VoiceOver focus isn't.
-            guard let message else { return }
-            AccessibilityNotification.Announcement(
-                "\(String(localized: .episodeListRefreshErrorTitle)). \(message)"
-            ).post()
+            if let message { announceRefreshError(message) }
         }
+    }
+
+    /// The banner appears above the rows, where VoiceOver focus isn't.
+    private func announceRefreshError(_ message: String) {
+        AccessibilityNotification.Announcement(
+            "\(String(localized: .episodeListRefreshErrorTitle)). \(message)"
+        ).post()
     }
 }
 
