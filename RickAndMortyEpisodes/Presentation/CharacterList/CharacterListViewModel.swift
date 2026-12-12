@@ -30,7 +30,8 @@ final class CharacterListViewModel {
     }
 
     /// Loads the characters on screen, then their portraits, then the next chunk.
-    /// The next chunk loads last, so a prefetch never holds up what is on screen.
+    /// The next chunk loads last, so what is on screen comes first.
+    /// A prefetch already sent still finishes, so a jump to another chunk can wait for one request.
     func loadCharacters(visibleIDs: Set<Int>) async {
         guard !visibleIDs.isEmpty, await settle() else { return }
         let plan = planner.chunks(for: visibleIDs)

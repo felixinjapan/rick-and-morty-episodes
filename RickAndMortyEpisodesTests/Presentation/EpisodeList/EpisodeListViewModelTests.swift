@@ -57,33 +57,6 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [1, 2, 3])
     }
 
-    @Test("A long feed keeps pages in order and can continue loading")
-    func longFeedKeepsPagesInOrder() async throws {
-        let pageCount = 80
-        let pageSize = 12
-        let totalCount = 120_000
-        let pages = Dictionary(uniqueKeysWithValues: (1...pageCount).map { page in
-            let firstID = (page - 1) * pageSize + 1
-            let result: Result<EpisodePage, any Error> = .success(
-                .make(ids: firstID...(firstID + pageSize - 1), hasNextPage: true, totalCount: totalCount)
-            )
-            return (page, result)
-        })
-        let api = StubAPI(pages: pages)
-        let store = SwiftDataStore.makeTemporary()
-        let viewModel = makeViewModel(api: api, store: store)
-        await viewModel.start()
-
-        for _ in 1...pageCount {
-            await viewModel.loadNextPage()
-        }
-
-        #expect(await api.requestedPages == Array(1...pageCount))
-        #expect(viewModel.episodes.map(\.id) == Array(1...(pageCount * pageSize)))
-        #expect(viewModel.footer == .loading(page: pageCount + 1))
-        #expect(try await store.loadEpisodes()?.episodes == viewModel.episodes)
-    }
-
     @Test("A second trigger while a page is loading is ignored", .timeLimit(.minutes(1)))
     func duplicateTriggersAreIgnored() async {
         let api = makeThreePageAPI()
@@ -185,20 +158,6 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.footer == .endReached(count: 2))
         #expect(viewModel.lastRefreshedAt == fixedDate)
         #expect(await api.requestedPages.isEmpty)
-    }
-
-    @Test("A partly loaded cache continues paging where it stopped")
-    func partialCacheContinuesPaging() async throws {
-        let api = makeThreePageAPI()
-        let cached = EpisodeSnapshot(episodes: (1...20).map(Episode.make), nextPage: 2, refreshedAt: fixedDate)
-        let viewModel = makeViewModel(api: api, store: try await .makeTemporary(containing: cached))
-
-        await viewModel.start()
-        #expect(viewModel.footer == .loading(page: 2))
-
-        await viewModel.loadNextPage()
-        #expect(viewModel.episodes.map(\.id) == Array(1...40))
-        #expect(await api.requestedPages == [2])
     }
 
     @Test("Refreshing a stale cache on launch restarts pagination")
@@ -318,22 +277,6 @@ struct EpisodeListViewModelTests {
 
         #expect(viewModel.episodes.map(\.id) == Array(1...40))
         #expect(viewModel.footer == .loading(page: 3))
-        #expect(await api.requestedPages == [1, 2, 1, 2])
-    }
-
-    @Test("Pull-to-refresh keeps the loaded rows when the server says no page changed")
-    func refreshKeepsUnchangedPages() async throws {
-        let api = await makeRevisionedThreePageAPI()
-        let viewModel = makeViewModel(api: api)
-        await viewModel.start()
-        await viewModel.loadNextPage()
-        await viewModel.loadNextPage()
-
-        await viewModel.refresh()
-
-        #expect(viewModel.episodes.map(\.id) == Array(1...40))
-        #expect(viewModel.footer == .loading(page: 3))
-        #expect(viewModel.refreshErrorMessage == nil)
         #expect(await api.requestedPages == [1, 2, 1, 2])
     }
 

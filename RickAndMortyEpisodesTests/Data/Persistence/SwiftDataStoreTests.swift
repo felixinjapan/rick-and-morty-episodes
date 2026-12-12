@@ -6,18 +6,7 @@ import Testing
 @Suite("SwiftData store", TemporaryTestDirectory())
 struct SwiftDataStoreTests {
     private let rick = StoredCharacter(details: .rick, savedAt: fixedDate)
-    private let morty = StoredCharacter(
-        details: CharacterDetails(
-            id: 2,
-            name: "Morty Smith",
-            status: .alive,
-            species: "Human",
-            originName: "unknown",
-            episodeCount: 51,
-            imageURL: nil
-        ),
-        savedAt: fixedDate
-    )
+    private let morty = StoredCharacter(details: .morty, savedAt: fixedDate)
     private let snapshot = EpisodeSnapshot(
         episodes: (1...25).map(Episode.make),
         nextPage: 3,

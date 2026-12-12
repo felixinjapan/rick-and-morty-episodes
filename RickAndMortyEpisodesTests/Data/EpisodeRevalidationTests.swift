@@ -114,6 +114,32 @@ struct EpisodeRevalidationTests {
         #expect(try await store.loadEpisodes() == snapshot)
     }
 
+    @Test("A page loaded on scroll is dropped if the refresh changed the order before it", .timeLimit(.minutes(1)))
+    func pageLoadedDuringReorderIsDropped() async throws {
+        let api = StubAPI(pages: [
+            1: .success(EpisodePage(episodes: [1, 2].map(Episode.make), hasNextPage: true, totalCount: 4)),
+            2: .success(EpisodePage(episodes: [3, 4].map(Episode.make), hasNextPage: false, totalCount: 4)),
+        ])
+        await api.setRevision("p1-v1", forPage: 1)
+        let repository = makeRepository(api: api, store: .makeTemporary())
+        try await load(pages: 1, with: repository)
+        let gate = Gate()
+        await api.holdPage(1, until: gate)
+        await api.setPage(1, .success(EpisodePage(
+            episodes: [1, 3].map(Episode.make), hasNextPage: true, totalCount: 4
+        )))
+        await api.setRevision("p1-v2", forPage: 1)
+
+        let refresh = Task { try await repository.refreshList() }
+        while await api.requestedPages.count < 2 { await Task.yield() }
+        _ = try await repository.loadNextPage()
+        await gate.open()
+        let snapshot = try await refresh.value
+
+        #expect(snapshot.episodes.map(\.id) == [1, 3])
+        #expect(snapshot.nextPage == 2)
+    }
+
     @Test("A new total found on a later page restarts the list from a fresh page 1")
     func changedTotalOnLaterPageRestarts() async throws {
         let api = await makeRevisionedThreePageAPI()
@@ -131,6 +157,58 @@ struct EpisodeRevalidationTests {
         #expect(await api.sentRevisions.suffix(3) == ["p1-v1", "p2-v1", nil])
         #expect(snapshot.episodes.map(\.id) == Array(1...20))
         #expect(snapshot.totalCount == 46)
+    }
+
+    @Test("A later page with a different number of episodes restarts the list, even when the total is the same")
+    func changedPageSizeRestarts() async throws {
+        let api = await makeRevisionedThreePageAPI()
+        let store = SwiftDataStore.makeTemporary()
+        let repository = makeRepository(api: api, store: store)
+        try await load(pages: 3, with: repository)
+        await api.setPage(2, .success(.make(ids: 21...39, hasNextPage: true)))
+        await api.setRevision("p2-v2", forPage: 2)
+
+        let snapshot = try await repository.refreshList()
+
+        #expect(await api.requestedPages == [1, 2, 3, 1, 2, 1])
+        #expect(snapshot.episodes.map(\.id) == Array(1...20))
+        #expect(snapshot.nextPage == 2)
+        #expect(try await store.loadEpisodes() == snapshot)
+    }
+
+    @Test("Checked pages that repeat an episode restart the list from a fresh page 1")
+    func repeatedEpisodeAcrossPagesRestarts() async throws {
+        let api = await makeRevisionedThreePageAPI()
+        let store = SwiftDataStore.makeTemporary()
+        let repository = makeRepository(api: api, store: store)
+        try await load(pages: 2, with: repository)
+        // Page 1 was confirmed unchanged just before episode 0 was added at the front and another
+        // removed, so the total stays the same and page 2 repeats episode 20.
+        await api.setPage(1, .success(.make(ids: 0...19, hasNextPage: true)))
+        await api.setPage(2, .success(.make(ids: 20...39, hasNextPage: true)))
+        await api.setRevision("p2-v2", forPage: 2)
+
+        let snapshot = try await repository.refreshList()
+
+        #expect(await api.requestedPages == [1, 2, 1, 2, 1])
+        #expect(snapshot.episodes.map(\.id) == Array(0...19))
+        #expect(snapshot.nextPage == 2)
+        #expect(try await store.loadEpisodes() == snapshot)
+    }
+
+    @Test("A refresh keeps the pages before one without a revision, which loads again on scroll")
+    func pageWithoutRevisionLoadsAgain() async throws {
+        let api = await makeRevisionedThreePageAPI()
+        await api.setRevision(nil, forPage: 2)
+        let repository = makeRepository(api: api, store: .makeTemporary())
+        try await load(pages: 3, with: repository)
+
+        let snapshot = try await repository.refreshList()
+
+        #expect(await api.requestedPages == [1, 2, 3, 1])
+        #expect(snapshot.episodes.map(\.id) == Array(1...20))
+        #expect(snapshot.nextPage == 2)
+        #expect(snapshot.pages == [.init(episodeCount: 20, revision: "p1-v1")])
     }
 
     @Test("A failed check saves nothing, so the saved list and its time stay")

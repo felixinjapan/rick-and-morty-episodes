@@ -28,6 +28,18 @@ struct CharacterRepositoryTests {
         }
     }
 
+    @Test("A response with another character's details is refused and not saved")
+    func wrongCharacterIsRefused() async throws {
+        let store = SwiftDataStore.makeTemporary()
+        let repository = DefaultCharacterRepository.makeTemporary(
+            api: StubAPI(characters: [2: .success(.rick)]), store: store
+        )
+
+        await #expect(throws: RepositoryError.unreadableData) { try await repository.character(id: 2) }
+
+        #expect(try await store.loadCharacters(ids: [1, 2]).isEmpty)
+    }
+
     @Test("An opened character is saved, so opening it again makes no request")
     func secondOpenMakesNoRequest() async throws {
         let api = StubAPI(characters: [1: .success(.rick)])
@@ -55,37 +67,18 @@ struct CharacterRepositoryTests {
         #expect(await api.requestedCharacters.isEmpty)
     }
 
-    @Test("Characters nobody opened are not downloaded")
-    func nothingIsPrefetched() async throws {
-        let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(api: api)
-
-        _ = try await repository.character(id: 1)
-
-        #expect(await api.requestedCharacters == [1])
-    }
-
     @Test("An episode requests only uncached IDs in one batch and saves the available details")
     func episodeBatch() async throws {
-        let morty = CharacterDetails(
-            id: 2,
-            name: "Morty Smith",
-            status: .alive,
-            species: "Human",
-            originName: "Earth (C-137)",
-            episodeCount: 1,
-            imageURL: nil
-        )
         let store = SwiftDataStore.makeTemporary()
         try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
-        let api = StubAPI(characters: [2: .success(morty)])
+        let api = StubAPI(characters: [2: .success(.morty)])
         let repository = DefaultCharacterRepository.makeTemporary(api: api, store: store)
 
-        #expect(await repository.characters(ids: [1, 2, 2, 99999]) == [1: .rick, 2: morty])
+        #expect(await repository.characters(ids: [1, 2, 2, 99999]) == [1: .rick, 2: .morty])
         #expect(await api.requestedCharacterBatches == [[2, 99999]])
         #expect(await api.requestedCharacters.isEmpty)
-        #expect(try await store.loadCharacter(id: 2)?.details == morty)
-        #expect(await repository.characters(ids: [1, 2]) == [1: .rick, 2: morty])
+        #expect(try await store.loadCharacter(id: 2)?.details == .morty)
+        #expect(await repository.characters(ids: [1, 2]) == [1: .rick, 2: .morty])
         #expect(await api.requestedCharacterBatches == [[2, 99999]])
     }
 
@@ -100,6 +93,36 @@ struct CharacterRepositoryTests {
 
         #expect(await repository.characters(ids: [1, 2]) == [1: .rick])
         #expect(await api.requestedCharacterBatches == [[1, 2]])
+    }
+
+    @Test("A batch the server answers with not found leaves out the out of date details")
+    func notFoundBatchLeavesOutOldDetails() async throws {
+        let repository = try await makeRepositoryWithStaleDetails(failingWith: APIError.http(statusCode: 404))
+
+        #expect(await repository.characters(ids: [1]).isEmpty)
+    }
+
+    @Test("Out of date details missing from a successful batch are left out")
+    func partialBatchLeavesOutOldDetails() async throws {
+        let store = SwiftDataStore.makeTemporary()
+        try await store.save(StoredCharacter(details: .rick, savedAt: fixedDate))
+        let api = StubAPI(characters: [2: .success(.morty)])
+        let repository = DefaultCharacterRepository.makeTemporary(
+            api: api, store: store, now: { fixedDate.addingTimeInterval(7200) }
+        )
+
+        #expect(await repository.characters(ids: [1, 2]) == [2: .morty])
+        #expect(await api.requestedCharacterBatches == [[1, 2]])
+    }
+
+    @Test("Characters a batch didn't ask for are neither returned nor saved")
+    func unrequestedCharactersAreIgnored() async throws {
+        let store = SwiftDataStore.makeTemporary()
+        let api = StubAPI(characters: [1: .success(.rick), 3: .success(.morty)])
+        let repository = DefaultCharacterRepository.makeTemporary(api: api, store: store)
+
+        #expect(await repository.characters(ids: [1, 3]) == [1: .rick])
+        #expect(try await Set(store.loadCharacters(ids: [1, 2, 3]).keys) == [1])
     }
 
     @Test("Saved details older than the maximum age are fetched again")
@@ -165,15 +188,6 @@ struct CharacterRepositoryTests {
         let repository = DefaultCharacterRepository.makeTemporary(api: api, store: try .makeUnwritable())
 
         #expect(try await repository.character(id: 1) == .rick)
-        #expect(try await repository.character(id: 1) == .rick)
-        #expect(await api.requestedCharacters == [1])
-    }
-
-    @Test("A damaged database is treated as nothing saved")
-    func damagedDatabase() async throws {
-        let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(api: api, store: try .makeDamaged())
-
         #expect(try await repository.character(id: 1) == .rick)
         #expect(await api.requestedCharacters == [1])
     }

@@ -30,26 +30,6 @@ struct CharacterDetailViewModelTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == CharacterExporter.text(for: .rick))
     }
 
-    @Test("A failed load shows an error and export stays unavailable")
-    func loadFailure() async {
-        let api = StubAPI()
-        let repository = DefaultCharacterRepository.makeTemporary(api: api)
-        let viewModel = CharacterDetailViewModel(
-            characterID: 1,
-            loadThumbnail: PortraitLoader(repository: DefaultPortraitRepository.makeTemporary(api: api)).loadThumbnail,
-            exporter: CharacterExporter(
-                directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)
-            ).export
-        ) {
-            try await repository.character(id: 99999)
-        }
-
-        await viewModel.load()
-
-        #expect(viewModel.state == .failed(message: RepositoryError.notFound.userMessage))
-        #expect(viewModel.exportFile == nil)
-    }
-
     @Test("An invalid portrait shows a fallback while keeping the character details")
     func invalidPortrait() async throws {
         let url = try #require(CharacterDetails.rick.imageURL)
@@ -79,7 +59,7 @@ struct CharacterDetailViewModelTests {
         }
     }
 
-    @Test("A failed load can be retried and then shows the character")
+    @Test("A failed load shows an error with no export, and can be retried")
     func retryAfterFailure() async {
         let api = StubAPI()
         let repository = DefaultCharacterRepository.makeTemporary(api: api)
@@ -95,6 +75,7 @@ struct CharacterDetailViewModelTests {
 
         await viewModel.load()
         #expect(viewModel.state == .failed(message: RepositoryError.notFound.userMessage))
+        #expect(viewModel.exportFile == nil)
 
         await api.setCharacter(1, .success(.rick))
         await viewModel.load()

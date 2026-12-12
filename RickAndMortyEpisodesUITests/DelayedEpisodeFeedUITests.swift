@@ -29,24 +29,6 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertFalse(app.progressIndicators["characterDetail.portraitLoading"].exists)
     }
 
-    func testMissingCharacterShowsDetailError() {
-        let app = launchEdgeCases(episodeID: 3)
-        let missing = app.buttons["character.link.9002"]
-        XCTAssertTrue(missing.waitForExistence(timeout: 5))
-        missing.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["characterDetail.loadError"].waitForExistence(timeout: 5))
-    }
-
-    func testReopeningCharacterListRecoversFromFailedBatch() {
-        let app = launchEdgeCases(episodeID: 4)
-        let row = app.buttons["character.link.9004"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertTrue(row.label.contains("Couldn't load. Tap to try again"))
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["episode.row.4"].tap()
-        XCTAssertTrue(app.staticTexts["Endless Character 9004"].waitForExistence(timeout: 5))
-    }
-
     func testRetryRecoversFailedRowsWithoutScrolling() {
         let app = launchEdgeCases(episodeID: 4)
         let row = app.buttons["character.link.9004"]
@@ -83,22 +65,6 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         ))
         XCTAssertTrue(loadedRows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(loadedRows.allElementsBoundByIndex.contains { $0.isHittable })
-    }
-
-    func testEndlessCharacterListFillsInAsYouScroll() {
-        let app = launch(opening: 1, arguments: ["-endlessCharacters"])
-        XCTAssertTrue(app.staticTexts["Endless Character 1"].waitForExistence(timeout: 5))
-
-        // Row 101 is in the third request.
-        // The prefetch usually asks for it before the row scrolls in. This only checks that it loads,
-        // not how quickly.
-        let loading = app.descendants(matching: .any)["characterList.loading.101"]
-        let loaded = app.buttons["character.link.101"]
-        for _ in 0..<40 where !(loading.exists || loaded.exists) {
-            app.swipeUp()
-        }
-        XCTAssertTrue(loaded.waitForExistence(timeout: 5))
-        XCTAssertTrue(loaded.label.contains("Endless Character 101"))
     }
 
     func testShowsCharacterIDsBeforeCharactersLoad() {

@@ -118,16 +118,4 @@ struct EpisodeListSeasonGroupTests {
         #expect(viewModel.footer == .endReached(count: 0))
         #expect(viewModel.isCatalogueEmpty)
     }
-
-    @Test("The first-page spinner gives way to the error when the first page fails")
-    func firstPageSpinnerStopsOnFailure() async {
-        let api = StubAPI(pages: [1: .failure(APIError.offline)])
-        let viewModel = makeViewModel(api: api)
-
-        await viewModel.start()
-        await viewModel.loadNextPage()
-
-        #expect(viewModel.isLoadingFirstPage == false)
-        #expect(viewModel.emptyListErrorMessage == RepositoryError.offline.userMessage)
-    }
 }

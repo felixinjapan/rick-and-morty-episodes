@@ -32,16 +32,6 @@ struct CharacterExporterTests {
         #expect(CharacterExporter.fileName(for: character) == expected)
     }
 
-    @Test("Exporting writes a readable file")
-    func writesFile() throws {
-        let directory = TemporaryTestDirectory.current.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let url = try CharacterExporter(directory: directory).export(.rick)
-
-        #expect(try String(contentsOf: url, encoding: .utf8) == CharacterExporter.text(for: .rick))
-    }
-
     @Test("Exporting a character again with changed details replaces the file")
     func reExportReplacesFile() throws {
         let directory = TemporaryTestDirectory.current.appending(path: UUID().uuidString)

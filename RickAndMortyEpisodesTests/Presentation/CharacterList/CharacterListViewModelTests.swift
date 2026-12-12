@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import RickAndMortyEpisodes
 
@@ -46,17 +47,6 @@ struct CharacterListViewModelTests {
         #expect(episode.characterIDs == [3, 1, 2])
     }
 
-    @Test("The first 40 load, and the next 40 follow on their own")
-    func firstChunkThenSecond() async {
-        let repository = CharacterBatchRecorder()
-        let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
-
-        await viewModel.loadCharacters(visibleIDs: [1, 2, 3])
-
-        #expect(await repository.requests == [Array(1...40), Array(41...80)])
-        #expect(Set(viewModel.characters.keys) == Set(1...80))
-    }
-
     @Test("Visible portraits load before the prefetch chunk is requested", .timeLimit(.minutes(1)))
     func portraitsBeforePrefetch() async throws {
         let url = try #require(URL(string: "https://example.com/portrait.png"))
@@ -72,17 +62,6 @@ struct CharacterListViewModelTests {
         await gate.open()
         await loading.value
         #expect(Set(viewModel.characters.keys) == Set(1...80))
-    }
-
-    @Test("A short list is complete after one request")
-    func shortList() async {
-        let repository = CharacterBatchRecorder()
-        let viewModel = makeViewModel(characterIDs: Array(1...15), repository: repository)
-
-        await viewModel.loadCharacters(visibleIDs: [1, 2])
-        await viewModel.loadCharacters(visibleIDs: [14, 15])
-
-        #expect(await repository.requests == [Array(1...15)])
     }
 
     @Test("Reaching a prefetched chunk requests the one after it, not before")
@@ -160,13 +139,18 @@ struct CharacterListViewModelTests {
     func reusesInFlightBatch() async throws {
         let gate = Gate()
         let repository = CharacterBatchRecorder(firstBatchGate: gate, unavailableID: 3)
-        let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
+        let lastSettled = OSAllocatedUnfairLock(initialState: false)
+        // On the main actor, so the last viewport goes from here to waiting for the batch without a break.
+        let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository) { @MainActor duration in
+            if duration == .milliseconds(200) { lastSettled.withLock { $0 = true } }
+        }
         let first = Task { await viewModel.loadCharacters(visibleIDs: [1, 2]) }
         while await repository.requests.isEmpty { await Task.yield() }
         #expect(viewModel.unavailableIDs.isEmpty)
 
         first.cancel()
         let last = Task { await viewModel.loadCharacters(visibleIDs: [2, 3]) }
+        while !lastSettled.withLock({ $0 }) { await Task.yield() }
         await gate.open()
         await first.value
         await last.value

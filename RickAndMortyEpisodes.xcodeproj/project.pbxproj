@@ -6,12 +6,6 @@
 	objectVersion = 77;
 	objects = {
 
-/* Begin PBXBuildFile section */
-		64A7CCDD30AF4E660025D509 /* ui-map.png in Resources */ = {isa = PBXBuildFile; fileRef = 64A7CCDA30AF4E660025D509 /* ui-map.png */; };
-		64A7CCDE30AF4E660025D509 /* architecture.md in Resources */ = {isa = PBXBuildFile; fileRef = 64A7CCD930AF4E660025D509 /* architecture.md */; };
-		64A7CCDF30AF4E660025D509 /* ui-map-full.png in Resources */ = {isa = PBXBuildFile; fileRef = 64A7CCDB30AF4E660025D509 /* ui-map-full.png */; };
-/* End PBXBuildFile section */
-
 /* Begin PBXContainerItemProxy section */
 		AA0000000000000000000041 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -237,9 +231,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				64A7CCDD30AF4E660025D509 /* ui-map.png in Resources */,
-				64A7CCDE30AF4E660025D509 /* architecture.md in Resources */,
-				64A7CCDF30AF4E660025D509 /* ui-map-full.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -46,13 +46,13 @@ Rules that decide when to ask again are small, pure types, so they are tested wi
 | `SwiftDataStore` is a plain actor with a new `ModelContext` per call, not `@ModelActor` | `@ModelActor` needs its container up front. Here the database opens on first use, off the main thread, and a failure to open reaches the caller, which carries on without a cache. |
 | Load character details 40 at a time, one chunk ahead | The first screen fills quickly, and the next 40 follow before the user reaches them. A request holds at most 40 IDs, so the URL and response stay small. The longest episode has 65 characters, so no episode needs more than two requests. A jump loads the chunk around its destination, not the chunks in between. Later viewports wait 200 ms so a fling can skip rows. Portraits stay lazy: only rows near the viewport start a download. |
 | Schedule background refresh and check freshness in the foreground | iOS decides whether the background task runs. Checking freshness on launch and return gives the app another chance to refresh while cached episodes stay visible. |
-| Pull to refresh on the episode list only | Character details rarely change. Saved details expire after 30 days, so a character's episode count catches up with new episodes, and they are fetched again the next time they are opened. After a failure, the detail screen offers Retry, and the episode's character list falls back to saved details, retries portraits after 30 seconds, and shows a Retry bar while any visible row has failed, so recovery doesn't depend on scrolling. A failed character is requested again only on Retry, or when its row is opened. Character requests skip the iOS HTTP cache, which the API allows to answer for 90 days, so an expired detail is fetched from the server. A forced refresh there would need a cache bypass and its own "last updated" label. |
+| Pull to refresh on the episode list only | Character details rarely change. Saved details expire after 30 days, so a character's episode count catches up with new episodes, and they are fetched again the next time they are opened. After a failure, the detail screen offers Retry, and the episode's character list falls back to saved details and shows a Retry bar while any visible row has failed, so recovering details doesn't depend on scrolling. A failed portrait may be tried again after 30 seconds, but only when the user scrolls or taps Retry; no timer starts it. A failed character is requested again only on Retry, or when its row is opened. Character requests skip the iOS HTTP cache, which the API allows to answer for 90 days, so an expired detail is fetched from the server. A forced refresh there would need a cache bypass and its own "last updated" label. |
 | No use-case layer | Each screen calls one repository method, so a use case would only forward the call. Revisit if a screen needs to combine several repositories. |
 | Export through the share sheet, writing the file only when a destination is picked | The export button is a `ShareLink`, so it behaves like the share control users expect and saves nothing by itself. `CharacterExportFile` is `Transferable` and writes the small text file to the temporary folder when the user chooses Save to Files, AirDrop or another app. |
 
 ## Episode refresh
 
-Pull-to-refresh, foreground freshness checks, and the background task all call `refreshList()`. The snapshot records each loaded page's episode count and revision (the HTTP `ETag`), and `LiveRickAndMortyAPI` sends the revision in `If-None-Match` with `.reloadIgnoringLocalCacheData`, so the server, not the local HTTP cache, answers.
+Pull-to-refresh, foreground freshness checks, and the background task all call `refreshList()`. The snapshot records each loaded page's episode count and revision (the HTTP `ETag`), and `LiveRickAndMortyAPI` sends the revision in `If-None-Match` with `.reloadIgnoringLocalCacheData`, so the server answers, not the local HTTP cache, which the API allows to answer for 90 days.
 
 ```mermaid
 flowchart TD
@@ -63,17 +63,23 @@ flowchart TD
     B -- error --> F[Throw, save nothing]
     C --> A
     D --> A
-    A -- all checked --> G[Save, stamp refreshedAt]
+    A -- all checked --> H{Any episode repeated?}
+    H -- yes --> E
+    H -- no --> G[Save, stamp refreshedAt]
 ```
 
-A list without page records is refreshed from page 1. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll. A page loaded on scroll while a refresh runs is kept.
+A different total or page size, or an episode that appears on two pages, means episodes moved between pages, so the saved pages no longer line up and the list restarts. If any request fails, the list and its "last updated" time stay as they were. "Last updated" is when the server last confirmed every loaded page.
+
+A list without page records is refreshed from page 1. The stub feeds send no revisions, so with them a refresh restarts from page 1. Pages after the first one without a revision aren't checked and load again on scroll. A page loaded on scroll while a refresh runs is kept if the refreshed episodes are still in the same order; otherwise it loads again on scroll.
+
+If a page loaded on scroll repeats an episode already in the list, the server's list has moved, so the app refreshes instead of showing the episode twice. If the refresh finds nothing new, the footer shows Retry.
 
 ## Viewing a character
 
 The character list tracks which rows are on screen with `.onAppear` and `.onDisappear`. After scrolling settles, it requests
 the chunk of characters that holds them (40 per chunk), then the portraits of the
-visible rows, then the next chunk, so a prefetch never delays what is
-on screen. `CharacterChunkPlanner` holds the chunk rules, so the view model only sequences the loads. It lets any batch already sent finish so its results can be reused. The repository reads
+visible rows, then the next chunk. A prefetch already sent finishes first, so a jump
+to another chunk can wait for one request. `CharacterChunkPlanner` holds the chunk rules, so the view model only sequences the loads. It lets any batch already sent finish so its results can be reused. The repository reads
 cached details first and requests missing or stale IDs. Rows with unavailable details remain tappable
 by ID. The detail screen uses `character(id:)` and shows a Retry button if loading fails.
 
@@ -93,7 +99,7 @@ flowchart TD
 ```
 
 `DefaultPortraitRepository`, separate from the character repository, reuses any portrait it has
-saved, regardless of age. Only downloads that decode as images are saved. If the file is missing or unreadable, it downloads and saves a replacement.
+saved, regardless of age. Only downloads that decode as images are saved. If the file is missing, unreadable or damaged, it downloads and saves a replacement.
 Callers asking for the same portrait at once share one download. At capacity, the character list drops the least recently requested portrait outside the visible rows first.
 
 ## Concurrency map
@@ -163,16 +169,19 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWith
 
 ## Stub data
 
-Debug builds include saved responses for 51 episodes and 826 characters under `Resources/StubData`. Archives leave them out (`DEVELOPMENT_ASSET_PATHS`); a plain Release build still copies them, but nothing reads them outside `#if DEBUG`. UI tests launch with `-uiTesting`, which routes requests through the recorded `LiveRickAndMortyAPI` and uses a dedicated cache. `-resetCache` clears that cache, and `-networkUnavailable` simulates failed requests. These tests run without live network access.
+Debug builds include saved responses for 51 episodes and 826 characters under `Resources/StubData`. Archives leave them out (`DEVELOPMENT_ASSET_PATHS`); a plain Release build still copies them, but nothing reads them outside `#if DEBUG`. UI tests launch with `-uiTesting`, which serves these responses through the real `LiveRickAndMortyAPI` parsing and uses a dedicated cache, so they run without live network access. The README lists all the [launch arguments](../README.md#launch-arguments).
 
-Add `-delayedEpisodeFeed` alongside `-uiTesting` to simulate 10,000 episode pages with a one-second delay per page. Page four fails once with HTTP 503 so the footer's Retry behavior can be exercised. Two more flags change the characters in that feed: `-endlessCharacters` gives episode 1 a list of 10,000 generated characters, and `-characterEdgeCases` does the same and adds an empty character list (episode 2), a missing character, a corrupt portrait, a long mixed-script name, a duplicate and invalid IDs (episode 3), and a character batch that fails once (episode 4).
+`-delayedEpisodeFeed` fails page four once with HTTP 503, so the footer's Retry can be tested. `-characterEdgeCases` changes these episodes in that feed:
 
-`-emptyCatalogue` serves a catalogue with no episodes, so the empty state can be tested.
+- **Episode 1:** 10,000 generated characters.
+- **Episode 2:** no characters.
+- **Episode 3:** a missing character, a corrupt portrait, a long mixed-script name, a duplicate and invalid IDs.
+- **Episode 4:** a character batch that fails once.
 
-## Known limitations
+## Scope and trade-offs
 
 - Offline, the episode list includes the pages already loaded. Character details and portraits must have been loaded previously.
-- A refresh makes one request per loaded page. That is at most three for today's catalogue, but grows with a much longer one.
+- A refresh makes one request per loaded page, so it grows with a longer catalogue. It makes one more if a page after the first shows a different episode total or number of episodes, or if the checked pages repeat an episode, because the list then restarts from page 1.
 - Users retry failed requests manually.
 - The app uses English and a fixed `dd/MM/yyyy` date format.
 - Background refresh logic is unit-tested. Scheduled execution on a physical device remains unverified.

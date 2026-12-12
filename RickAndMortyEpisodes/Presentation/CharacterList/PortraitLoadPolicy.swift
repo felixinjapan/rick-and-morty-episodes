@@ -11,7 +11,7 @@ struct PortraitLoadPolicy {
         /// When a failed portrait may be tried again, or `nil` if it loaded.
         let retryAfter: ContinuousClock.Instant?
         /// When it was last asked for, as a running number; the lowest is dropped first.
-        var request: Int
+        var requestOrder: Int
     }
 
     private var entries: [URL: Entry] = [:]
@@ -26,11 +26,11 @@ struct PortraitLoadPolicy {
         return entry.retryAfter.map { $0 <= now } ?? false
     }
 
-    /// Notes that a portrait was just asked for, so it counts as recently used.
+    /// Notes that a portrait was just asked for, so it counts as recently used, and returns its order.
     @discardableResult
     mutating func request(_ url: URL) -> Int {
         requestCount += 1
-        entries[url]?.request = requestCount
+        entries[url]?.requestOrder = requestCount
         return requestCount
     }
 
@@ -40,23 +40,23 @@ struct PortraitLoadPolicy {
         _ outcome: PortraitResult,
         for url: URL,
         at now: ContinuousClock.Instant,
-        requestedAt: Int? = nil,
+        requestOrder: Int? = nil,
         protecting visibleURLs: Set<URL> = []
     ) -> URL? {
-        let request = requestedAt ?? self.request(url)
+        let requestOrder = requestOrder ?? request(url)
         let retryAfter: ContinuousClock.Instant? = if case .unavailable = outcome {
             now.advanced(by: retryDelay)
         } else {
             nil
         }
-        entries[url] = Entry(retryAfter: retryAfter, request: request)
+        entries[url] = Entry(retryAfter: retryAfter, requestOrder: requestOrder)
 
         guard entries.count > Self.capacity else { return nil }
         let evicted = entries.min { left, right in
             let leftVisible = visibleURLs.contains(left.key)
             let rightVisible = visibleURLs.contains(right.key)
             if leftVisible != rightVisible { return !leftVisible }
-            return left.value.request < right.value.request
+            return left.value.requestOrder < right.value.requestOrder
         }?.key
         if let evicted { entries[evicted] = nil }
         return evicted

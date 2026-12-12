@@ -153,6 +153,10 @@ final class EpisodeListViewModel {
         switch result {
         case .success(let list):
             apply(list)
+            // The list started over and waits for the same page, so the loading row's task won't run again.
+            if nextPage == requestedPage {
+                await loadNextPage()
+            }
         case .failure(let error):
             if error is CancellationError {
                 // A refresh may have failed meanwhile; keep its error.

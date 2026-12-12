@@ -34,19 +34,18 @@ struct PortraitRepositoryTests {
         #expect(await api.requestedPortraits.isEmpty)
     }
 
-    @Test("A saved portrait is served when the network is gone")
-    func savedPortraitServedOffline() async throws {
+    @Test("A damaged saved portrait is downloaded again and replaced")
+    func damagedPortraitIsReplaced() async throws {
         let store = PortraitStore.makeTemporary()
-        let online = DefaultPortraitRepository.makeTemporary(
-            api: StubAPI(portraits: [Self.avatar: .success(RecordedResponses.portrait)]), store: store
-        )
-        _ = try await online.portrait(for: .rick)
+        try await store.save(Data("damaged".utf8), for: Self.avatar)
+        let api = StubAPI(portraits: [Self.avatar: .success(RecordedResponses.portrait)])
+        let repository = DefaultPortraitRepository.makeTemporary(api: api, store: store)
 
-        let offline = DefaultPortraitRepository.makeTemporary(
-            api: StubAPI(portraits: [Self.avatar: .failure(APIError.offline)]), store: store
-        )
+        #expect(try await repository.portrait(for: .rick) == RecordedResponses.portrait)
+        #expect(try await repository.portrait(for: .rick) == RecordedResponses.portrait)
 
-        #expect(try await offline.portrait(for: .rick) == RecordedResponses.portrait)
+        #expect(await api.requestedPortraits == [Self.avatar])
+        #expect(try await store.load(for: Self.avatar) == RecordedResponses.portrait)
     }
 
     @Test("Callers asking for the same portrait at once share one download")

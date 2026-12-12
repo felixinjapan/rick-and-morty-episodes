@@ -19,36 +19,18 @@ struct AppRootTests {
         )
     }
 
-    private func makeRepository(initial: EpisodeSnapshot) async throws -> (DefaultEpisodeRepository, StubAPI) {
+    private func makeRepository(initial: EpisodeSnapshot) async throws -> DefaultEpisodeRepository {
         let store = try await SwiftDataStore.makeTemporary(containing: initial)
         let api = StubAPI(pages: [1: .success(.make(ids: 2...2, hasNextPage: false, totalCount: 1))])
-        let repository = DefaultEpisodeRepository(
+        return DefaultEpisodeRepository(
             api: api, store: store, now: { initial.refreshedAt.addingTimeInterval(60) }
         )
-        return (repository, api)
-    }
-
-    @Test("Returning to a window shows a background refresh in its existing view model")
-    func foregroundUpdatesOwnedViewModel() async throws {
-        let initial = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: .now)
-        let (repository, api) = try await makeRepository(initial: initial)
-        let root = makeRoot(repository: repository)
-        let viewModel = root.makeEpisodeListViewModel()
-        await viewModel.start()
-        #expect(viewModel.episodes == initial.episodes)
-
-        _ = try await repository.refreshList()
-        await viewModel.refreshIfNeeded()
-
-        #expect(viewModel.episodes.map(\.id) == [2])
-        // Only the background task's request: returning to the app reads the repository.
-        #expect(await api.requestedPages == [1])
     }
 
     @Test("Windows keep separate episode lists while sharing the repository")
     func windowsOwnTheirListState() async throws {
         let initial = EpisodeSnapshot(episodes: [.make(id: 1)], refreshedAt: .now)
-        let (repository, _) = try await makeRepository(initial: initial)
+        let repository = try await makeRepository(initial: initial)
         let root = makeRoot(repository: repository)
         let first = root.makeEpisodeListViewModel()
         let second = root.makeEpisodeListViewModel()

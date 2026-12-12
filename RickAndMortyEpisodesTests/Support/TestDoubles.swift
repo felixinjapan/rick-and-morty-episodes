@@ -215,6 +215,16 @@ extension CharacterDetails {
         episodeCount: 51,
         imageURL: URL(string: "https://rickandmortyapi.com/api/character/avatar/1.jpeg")
     )
+
+    static let morty = CharacterDetails(
+        id: 2,
+        name: "Morty Smith",
+        status: .alive,
+        species: "Human",
+        originName: "Earth (C-137)",
+        episodeCount: 1,
+        imageURL: nil
+    )
 }
 
 let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)

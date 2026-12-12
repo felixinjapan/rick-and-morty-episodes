@@ -19,24 +19,26 @@ final class CharacterListPortraits {
         guard !Task.isCancelled else { return }
         var seen: Set<URL> = []
         let now = ContinuousClock.now
-        var pending = characters.compactMap { character -> (URL, CharacterDetails, Int)? in
+        var pending = characters.compactMap { character -> (url: URL, details: CharacterDetails, requestOrder: Int)? in
             guard let url = character.imageURL, seen.insert(url).inserted else { return nil }
-            let request = policy.request(url)
-            return policy.needsLoad(url, at: now) ? (url, character, request) : nil
+            let requestOrder = policy.request(url)
+            return policy.needsLoad(url, at: now) ? (url, character, requestOrder) : nil
         }.makeIterator()
 
         // Keeps a few downloads running: each one that finishes starts the next.
-        await withTaskGroup(of: (URL, PortraitResult, Int)?.self) { group in
+        await withTaskGroup(of: (url: URL, outcome: PortraitResult, requestOrder: Int)?.self) { group in
             func addNext() {
-                guard let (url, character, request) = pending.next() else { return }
-                group.addTask { await loadThumbnail(character).map { (url, $0, request) } }
+                guard let next = pending.next() else { return }
+                group.addTask {
+                    await loadThumbnail(next.details).map { (next.url, $0, next.requestOrder) }
+                }
             }
             for _ in 0..<PortraitLoadPolicy.concurrentLoads { addNext() }
             for await result in group {
                 guard !Task.isCancelled else { return }
                 addNext()
-                if let (url, outcome, request) = result {
-                    store(outcome, for: url, requestedAt: request, protecting: visibleURLs)
+                if let result {
+                    store(result.outcome, for: result.url, requestOrder: result.requestOrder, protecting: visibleURLs)
                 }
             }
         }
@@ -53,10 +55,12 @@ final class CharacterListPortraits {
     private func store(
         _ outcome: PortraitResult,
         for url: URL,
-        requestedAt request: Int,
+        requestOrder: Int,
         protecting visibleURLs: Set<URL>
     ) {
-        if let evicted = policy.remember(outcome, for: url, at: .now, requestedAt: request, protecting: visibleURLs) {
+        if let evicted = policy.remember(
+            outcome, for: url, at: .now, requestOrder: requestOrder, protecting: visibleURLs
+        ) {
             slots.removeValue(forKey: evicted)?.phase = .loading
             // The new portrait can be the one dropped, if it has already scrolled off screen.
             guard evicted != url else { return }

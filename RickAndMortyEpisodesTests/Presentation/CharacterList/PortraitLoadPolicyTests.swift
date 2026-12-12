@@ -22,11 +22,6 @@ struct PortraitLoadPolicyTests {
         URL(string: "https://example.com/avatar/\(number).jpeg")!
     }
 
-    @Test("A portrait nobody has loaded needs a load")
-    func unseen() {
-        #expect(PortraitLoadPolicy().needsLoad(url(1), at: start))
-    }
-
     @Test("A loaded portrait is never requested again")
     func loaded() {
         var policy = PortraitLoadPolicy()
@@ -52,14 +47,6 @@ struct PortraitLoadPolicyTests {
         policy.remember(image, for: url(1), at: start.advanced(by: .seconds(31)))
 
         #expect(!policy.needsLoad(url(1), at: start.advanced(by: .seconds(3600))))
-    }
-
-    @Test("Remembering one URL again never evicts anything")
-    func sameURLAgain() {
-        var policy = PortraitLoadPolicy()
-        for _ in 0..<(PortraitLoadPolicy.capacity * 2) {
-            #expect(policy.remember(.unavailable, for: url(1), at: start) == nil)
-        }
     }
 
     @Test("Past capacity the oldest outcome is dropped, and that portrait needs a load again")

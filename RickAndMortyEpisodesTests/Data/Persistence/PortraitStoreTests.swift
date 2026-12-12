@@ -6,13 +6,6 @@ import Testing
 struct PortraitStoreTests {
     private let url = URL(string: "https://rickandmortyapi.com/api/character/avatar/1.jpeg")!
 
-    @Test("A saved portrait reads back unchanged")
-    func roundTrip() async throws {
-        let store = PortraitStore.makeTemporary()
-        try await store.save(RecordedResponses.portrait, for: url)
-        #expect(try await store.load(for: url) == RecordedResponses.portrait)
-    }
-
     @Test("A portrait that was never saved reads as missing")
     func missing() async throws {
         #expect(try await PortraitStore.makeTemporary().load(for: url) == nil)

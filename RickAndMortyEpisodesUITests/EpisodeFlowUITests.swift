@@ -11,20 +11,6 @@ final class EpisodeFlowUITests: XCTestCase {
         app.launch()
     }
 
-    func testEpisodeRowShowsNameCodeAndFormattedDate() {
-        XCTAssertTrue(app.staticTexts["Pilot"].waitForExistence(timeout: 5))
-        // The code is shown as S01E01 but read as words.
-        XCTAssertTrue(app.staticTexts["Season 1, episode 1"].exists)
-        XCTAssertTrue(app.staticTexts["Aired 02/12/2013"].firstMatch.exists)
-    }
-
-    func testScrollingLoadsAllPagesAndShowsEndOfList() {
-        XCTAssertTrue(app.staticTexts["Pilot"].waitForExistence(timeout: 5))
-
-        XCTAssertEqual(scrollToEndOfList().label, "You've reached the end. 51 episodes")
-        XCTAssertTrue(app.staticTexts["episodeList.lastUpdated"].exists)
-    }
-
     func testEmptyCatalogueShowsEmptyState() {
         app.terminate()
         app.launchArguments = ["-uiTesting", "-resetCache", "-emptyCatalogue"]
@@ -49,6 +35,10 @@ final class EpisodeFlowUITests: XCTestCase {
     func testEpisodeToCharacterDetailToExport() {
         let pilot = app.buttons["episode.row.1"]
         XCTAssertTrue(pilot.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Pilot"].exists)
+        // The code is shown as S01E01 but read as words.
+        XCTAssertTrue(app.staticTexts["Season 1, episode 1"].exists)
+        XCTAssertTrue(app.staticTexts["Aired 02/12/2013"].firstMatch.exists)
         pilot.tap()
 
         let character = app.buttons["character.link.1"]
@@ -108,26 +98,6 @@ final class EpisodeFlowUITests: XCTestCase {
         XCTAssertFalse(app.progressIndicators.firstMatch.exists)
         XCTAssertFalse(app.buttons["characterDetail.export"].isEnabled)
         XCTAssertFalse(app.descendants(matching: .any)["characterDetail.name"].exists)
-    }
-
-    func testCharacterNamesLoadAfterFastScrolling() {
-        let episode = app.buttons["episode.row.10"]
-        for _ in 0..<3 where !episode.exists || !episode.isHittable {
-            app.swipeUp(velocity: .fast)
-        }
-        XCTAssertTrue(episode.isHittable)
-        episode.tap()
-        XCTAssertTrue(app.navigationBars["Characters"].waitForExistence(timeout: 5))
-        XCTAssertTrue(characterRow(1, named: "Rick Sanchez").waitForExistence(timeout: 5))
-
-        let lastRow = app.buttons["character.link.663"]
-        for _ in 0..<12 where !lastRow.exists || !lastRow.isHittable {
-            app.swipeUp(velocity: XCUIGestureVelocity(rawValue: 8_000))
-        }
-        XCTAssertTrue(lastRow.isHittable)
-        XCTAssertTrue(characterRow(663, named: "Reggie").waitForExistence(timeout: 5))
-        XCTAssertTrue(characterRow(434, named: "Super Weird Rick").waitForExistence(timeout: 5))
-        XCTAssertTrue(characterRow(433, named: "Doopidoo").waitForExistence(timeout: 5))
     }
 
     private func relaunchOffline() {

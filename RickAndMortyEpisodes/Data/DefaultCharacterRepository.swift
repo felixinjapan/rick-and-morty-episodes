@@ -26,12 +26,16 @@ actor DefaultCharacterRepository: CharacterRepository {
     /// Returns the saved character if it is fresh, otherwise downloads it.
     func character(id: Int) async throws -> CharacterDetails {
         let saved = await savedCharacter(id: id)
-        if let saved, isFresh(saved) {
+        if let saved, isFresh(saved, at: now()) {
             return saved.details
         }
 
         do {
-            let details = try await translatingErrors(logger: logger) { try await api.character(id: id) }
+            let details = try await translatingErrors(logger: logger) {
+                let details = try await api.character(id: id)
+                guard details.id == id else { throw APIError.decoding }
+                return details
+            }
             await save([details])
             return details
         } catch let error as RepositoryError where error != .notFound {
@@ -47,51 +51,34 @@ actor DefaultCharacterRepository: CharacterRepository {
         let sortedIDs = Set(ids).sorted()
         let saved = await savedCharacters(ids: sortedIDs)
         guard !Task.isCancelled else { return [:] }
-        let (fresh, stale, idsToFetch) = partition(sortedIDs, saved: saved)
+        let currentDate = now()
+        let fresh = saved.filter { isFresh($0.value, at: currentDate) }.mapValues(\.details)
+        let idsToFetch = sortedIDs.filter { fresh[$0] == nil }
         guard !idsToFetch.isEmpty else { return fresh }
 
-        var available = fresh
         do {
-            try Task.checkCancellation()
             let fetched = try await translatingErrors(logger: logger) {
                 try await api.characters(ids: idsToFetch)
             }
             logger.debug("Character batch downloaded \(fetched.count) records")
             let requested = Set(idsToFetch)
             let received = fetched.filter { requested.contains($0.id) }
-            for details in received { available[details.id] = details }
             await save(received)
+            return fresh.merging(received.map { ($0.id, $0) }) { _, new in new }
         } catch let error as RepositoryError where error != .notFound {
-            available.merge(stale) { fresh, _ in fresh }
+            // Out of date details are better than none.
+            return saved.mapValues(\.details)
         } catch {
             // Cancellation and not-found responses leave only the fresh cached details.
+            return fresh
         }
-        return available
     }
 
-    /// Splits the IDs into fresh, out of date, and the ones to fetch (missing or out of date).
-    private func partition(
-        _ ids: [Int],
-        saved: [Int: StoredCharacter]
-    ) -> (fresh: [Int: CharacterDetails], stale: [Int: CharacterDetails], toFetch: [Int]) {
-        var fresh: [Int: CharacterDetails] = [:]
-        var stale: [Int: CharacterDetails] = [:]
-        var toFetch: [Int] = []
-        for id in ids {
-            if let saved = saved[id] {
-                if isFresh(saved) {
-                    fresh[id] = saved.details
-                    continue
-                }
-                stale[id] = saved.details
-            }
-            toFetch.append(id)
-        }
-        return (fresh, stale, toFetch)
-    }
-
-    private func isFresh(_ saved: StoredCharacter) -> Bool {
-        policy.isFresh(savedAt: saved.savedAt, now: now())
+    private func isFresh(
+        _ saved: StoredCharacter,
+        at date: Date
+    ) -> Bool {
+        policy.isFresh(savedAt: saved.savedAt, now: date)
     }
 
     private func savedCharacter(id: Int) async -> StoredCharacter? {
@@ -100,21 +87,17 @@ actor DefaultCharacterRepository: CharacterRepository {
 
     /// Looks in memory first, then in the database.
     private func savedCharacters(ids: [Int]) async -> [Int: StoredCharacter] {
-        var saved: [Int: StoredCharacter] = [:]
-        var uncached: [Int] = []
-        for id in ids {
-            if let cached = cache[id] { saved[id] = cached } else { uncached.append(id) }
-        }
-        guard !uncached.isEmpty else { return saved }
-        do {
-            for (id, loaded) in try await store.loadCharacters(ids: uncached) {
-                cache[id] = loaded
-                saved[id] = loaded
+        let uncached = ids.filter { cache[$0] == nil }
+        if !uncached.isEmpty {
+            do {
+                let loaded = try await store.loadCharacters(ids: uncached)
+                // A download may have filled the cache during the read, and it is newer.
+                cache.merge(loaded) { cached, _ in cached }
+            } catch {
+                logger.error("Failed to read saved characters: \(error.localizedDescription, privacy: .public)")
             }
-        } catch {
-            logger.error("Failed to read saved characters: \(error.localizedDescription, privacy: .public)")
         }
-        return saved
+        return ids.reduce(into: [:]) { saved, id in saved[id] = cache[id] }
     }
 
     /// A failed save only costs offline availability, so it is logged, not shown to the user.

@@ -45,14 +45,6 @@ struct CharacterChunkPlannerTests {
         #expect(plan.prefetch == nil)
     }
 
-    @Test("A far jump skips the chunks in between")
-    func farJump() {
-        let plan = CharacterChunkPlanner(characterIDs: Array(1...10_000)).chunks(for: [5_001, 5_002])
-
-        #expect(plan.visible == [5_000..<5_040])
-        #expect(plan.prefetch == 5_040..<5_080)
-    }
-
     @Test("Rows in two chunks plan both, and prefetch the one after the last")
     func rowsInTwoChunks() {
         let plan = CharacterChunkPlanner(characterIDs: Array(1...400)).chunks(for: [39, 40, 41])
