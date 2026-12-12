@@ -2,7 +2,8 @@
 import Foundation
 import os
 
-/// A long catalogue with 12 episodes per page, one second of latency, and one recoverable error.
+/// A long catalogue with 12 episodes per page.
+/// Each episode page takes one second, and page 4 fails the first time.
 actor DelayedEpisodeFeed: RickAndMortyAPI {
     enum CharacterData: String {
         case recorded = "Delayed Episode Feed"
@@ -30,7 +31,10 @@ actor DelayedEpisodeFeed: RickAndMortyAPI {
         self.characterDelay = characterDelay ?? (characterData == .recorded ? .seconds(3) : .seconds(1))
     }
 
-    func episodes(page: Int) async throws -> EpisodePage {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         logger.info("Requested simulated episode page \(page)")
         try await Task.sleep(for: .seconds(1))
         if page == 4, !failedPageFour {

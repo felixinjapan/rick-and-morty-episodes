@@ -90,8 +90,8 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Endless Character 1"].waitForExistence(timeout: 5))
 
         // Row 101 is in the third request.
-        // At normal speed the prefetch has already asked for it by the time the row scrolls in, so it
-        // fills in at once instead of waiting a second.
+        // The prefetch usually asks for it before the row scrolls in. This only checks that it loads,
+        // not how quickly.
         let loading = app.descendants(matching: .any)["characterList.loading.101"]
         let loaded = app.buttons["character.link.101"]
         for _ in 0..<40 where !(loading.exists || loaded.exists) {
@@ -120,10 +120,11 @@ final class DelayedEpisodeFeedUITests: XCTestCase {
 
         let retry = app.buttons["Retry"]
         for _ in 0..<12 {
-            if retry.exists && retry.isHittable { break }
+            // A fling can reach the page boundary before its delayed request finishes.
+            if retry.wait(for: \.isHittable, toEqual: true, timeout: 1) { break }
             app.swipeUp(velocity: XCUIGestureVelocity(rawValue: 8_000))
         }
-        XCTAssertTrue(retry.isHittable)
+        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(app.buttons["episode.row.36"].isHittable)
         XCTAssertFalse(app.buttons["episode.row.37"].exists)
         retry.tap()

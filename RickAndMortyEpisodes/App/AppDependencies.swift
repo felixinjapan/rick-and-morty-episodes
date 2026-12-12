@@ -50,15 +50,14 @@ enum AppDependencies {
     }
 }
 
-// MARK: - Data source
-
 private extension AppDependencies {
     struct DataSource {
         let api: any RickAndMortyAPI
         let cacheDirectory: URL
     }
 
-    /// The live API, unless a debug build is launched with arguments that ask for stub data.
+    /// The live API, unless a debug build asks for stub data with launch arguments or the
+    /// `stubEdgeCases` default.
     static func makeDataSource(
         configuration: AppConfiguration,
         arguments: [String]

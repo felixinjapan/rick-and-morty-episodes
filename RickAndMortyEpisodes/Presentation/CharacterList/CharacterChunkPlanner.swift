@@ -32,7 +32,7 @@ struct CharacterChunkPlanner {
         return nearby
     }
 
-    /// The chunk holding a row: 0~40, then 40~80 and so on.
+    /// The chunk holding a row: rows 0–39, then 40–79 and so on.
     func chunk(at row: Int) -> Range<Int> {
         let chunkNumber = row / chunkSize
         let start = chunkNumber * chunkSize

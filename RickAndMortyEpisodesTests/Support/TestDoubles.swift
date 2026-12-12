@@ -52,11 +52,6 @@ actor StubAPI: RickAndMortyAPI {
         revisions[page] = revision
     }
 
-    func episodes(page: Int) async throws -> EpisodePage {
-        guard let result = try await episodes(page: page, ifNoneMatch: nil) else { throw APIError.invalidResponse }
-        return result
-    }
-
     func episodes(
         page: Int,
         ifNoneMatch revision: String?
@@ -186,8 +181,6 @@ extension DefaultPortraitRepository {
         DefaultPortraitRepository(api: api, store: store)
     }
 }
-
-// MARK: - Builders
 
 extension Episode {
     static func make(id: Int) -> Episode {

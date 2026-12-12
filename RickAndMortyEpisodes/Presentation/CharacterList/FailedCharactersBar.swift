@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct FailedCharactersBar: View {
-    /// Space kept below the list's last row so the bar never has to cover it.
+    /// Space kept below the list's last row, so the bar doesn't cover it at standard text sizes.
     static let reservedHeight: CGFloat = 72
 
     let retry: () -> Void

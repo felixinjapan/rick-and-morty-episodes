@@ -1,7 +1,7 @@
 import Foundation
 
 struct EpisodeSnapshot: Sendable, Equatable {
-    struct LoadedPage: Sendable, Equatable {
+    struct LoadedPage: Codable, Sendable, Equatable {
         let episodeCount: Int
         let revision: String?
     }
@@ -9,8 +9,7 @@ struct EpisodeSnapshot: Sendable, Equatable {
     let episodes: [Episode]
     let nextPage: Int?
     let totalCount: Int
-    /// When the server last confirmed the list: page 1 was fetched, or every loaded page was
-    /// confirmed unchanged.
+    /// When page 1 was first fetched, or the last refresh succeeded.
     let refreshedAt: Date
     /// The loaded pages in order, covering `episodes`.
     let pages: [LoadedPage]

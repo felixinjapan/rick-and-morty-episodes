@@ -24,7 +24,7 @@ enum BackgroundRefresh {
     }
 
     /// Runs when iOS launches the task; SwiftUI cancels it when time runs out.
-    /// A request still in flight then fails and saves nothing, but a page that already arrived is saved.
+    /// A request still in flight then fails, and nothing is saved unless every response had already arrived.
     static func perform(
         using repository: any EpisodeRepository,
         scheduleNext: () -> Void

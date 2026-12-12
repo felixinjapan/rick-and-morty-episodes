@@ -259,7 +259,10 @@ struct EpisodeRepositoryTests {
 /// Returns page 1 but cancels the calling task on the way out, like a cancellation that
 /// arrives just after the response.
 private struct CancelsAfterResponseAPI: RickAndMortyAPI {
-    func episodes(page: Int) async throws -> EpisodePage {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         withUnsafeCurrentTask { $0?.cancel() }
         return .make(ids: 1...20, hasNextPage: true)
     }

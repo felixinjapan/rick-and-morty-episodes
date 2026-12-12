@@ -3,6 +3,7 @@ import SwiftData
 
 @Model
 final class CachedCharacter {
+    /// Unique, so saving a character again updates its row.
     @Attribute(.unique) var characterID: Int
     var name: String
     var status: String
@@ -15,17 +16,6 @@ final class CachedCharacter {
     init(_ stored: StoredCharacter) {
         let details = stored.details
         characterID = details.id
-        name = details.name
-        status = details.status.rawValue
-        species = details.species
-        originName = details.originName
-        episodeCount = details.episodeCount
-        imageURL = details.imageURL
-        savedAt = stored.savedAt
-    }
-
-    func update(_ stored: StoredCharacter) {
-        let details = stored.details
         name = details.name
         status = details.status.rawValue
         species = details.species

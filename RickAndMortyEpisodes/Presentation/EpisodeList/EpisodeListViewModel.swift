@@ -15,33 +15,49 @@ final class EpisodeListViewModel {
     struct SeasonGroup: Identifiable, Equatable {
         let season: Int?
         let episodes: [Episode]
-        var id: Int { season ?? .max }
+        var id: Int? { season }
+
+        private var sortOrder: Int {
+            season ?? .max
+        }
+
+        static func grouped(bySeason episodes: [Episode]) -> [Self] {
+            Dictionary(grouping: episodes, by: \.seasonNumber)
+                .map { season, episodes in
+                    Self(season: season, episodes: episodes)
+                }
+                .sorted { $0.sortOrder < $1.sortOrder }
+        }
     }
 
-    private var snapshot: EpisodeSnapshot?
-    var episodes: [Episode] { snapshot?.episodes ?? [] }
+    private enum CacheCheck { case notStarted, checking, done }
+
+    private enum LoadState {
+        enum Retry { case nextPage, refresh }
+        case idle
+        case loadingPage
+        /// A refresh of an empty list can fail while a page is still loading; the failure is kept.
+        case failed(message: String, retry: Retry)
+    }
+
+    // What the screen shows.
     private(set) var seasonGroups: [SeasonGroup] = []
-    var lastRefreshedAt: Date? { snapshot?.refreshedAt }
-    var isRefreshing: Bool { activeRefreshCount > 0 }
     private(set) var refreshErrorMessage: String?
     /// The list's `.id`.
     /// Changes when returning to the app replaced loaded rows with a shorter list, so SwiftUI
     /// rebuilds it from the top instead of landing mid-list.
     private(set) var listIdentity = 0
+    var episodes: [Episode] { snapshot?.episodes ?? [] }
+    var lastRefreshedAt: Date? { snapshot?.refreshedAt }
+    var isRefreshing: Bool { activeRefreshCount > 0 }
 
-    private struct LoadFailure {
-        enum Retry { case nextPage, refresh }
-        let message: String
-        let retry: Retry
-    }
-
-    private var loadFailure: LoadFailure?
-    private var isLoadingPage = false
-    private var hasStarted = false
-    private var hasCheckedCache = false
+    // The list, and what is loading or has failed.
+    private var snapshot: EpisodeSnapshot?
+    private var cacheCheck = CacheCheck.notStarted
+    private var loadState = LoadState.idle
     /// A count, not a flag: refreshes can overlap, and the indicator stays until the last one ends.
     private var activeRefreshCount = 0
-    /// Incremented whenever the list is replaced, so an older page request can ignore its outcome.
+    /// Goes up every time the list changes, so an older page request can ignore its outcome.
     private var listGeneration = 0
 
     private let repository: any EpisodeRepository
@@ -58,20 +74,16 @@ final class EpisodeListViewModel {
         self.now = now
     }
 
-    var emptyListErrorMessage: String? {
-        episodes.isEmpty ? loadFailure?.message : nil
-    }
-
-    private var nextPage: Int? {
-        guard let snapshot else { return 1 }
-        return snapshot.nextPage
-    }
-
     var footer: Footer {
-        guard hasCheckedCache, emptyListErrorMessage == nil else { return .none }
-        if let loadFailure { return .failed(message: loadFailure.message) }
+        guard cacheCheck == .done, emptyListErrorMessage == nil else { return .none }
+        if case .failed(let message, _) = loadState { return .failed(message: message) }
         if let nextPage { return .loading(page: nextPage) }
         return .endReached(count: episodes.count)
+    }
+
+    var emptyListErrorMessage: String? {
+        guard episodes.isEmpty, case .failed(let message, _) = loadState else { return nil }
+        return message
     }
 
     var isCatalogueEmpty: Bool {
@@ -82,17 +94,15 @@ final class EpisodeListViewModel {
         if case .loading = footer { episodes.isEmpty } else { false }
     }
 
-    // MARK: - Lifecycle
-
     /// Runs once per window: shows the saved list, then refreshes it if it is old.
     func start() async {
-        guard !hasStarted else { return }
-        hasStarted = true
+        guard cacheCheck == .notStarted else { return }
+        cacheCheck = .checking
 
         if let snapshot = await repository.loadCurrentSnapshot() {
             apply(snapshot)
         }
-        hasCheckedCache = true
+        cacheCheck = .done
 
         if isStale {
             // Its own task, so opening an episode (which cancels the view's `.task`) doesn't cancel the refresh.
@@ -102,7 +112,7 @@ final class EpisodeListViewModel {
 
     /// Runs when the app becomes active: picks up a newer saved list, and refreshes if it is old.
     func refreshIfNeeded() async {
-        guard hasCheckedCache, !isRefreshing else { return }
+        guard cacheCheck == .done, !isRefreshing else { return }
         let rowsBefore = episodes.count
         // The background task may have saved a newer list while the app was away.
         if let snapshot = await repository.loadCurrentSnapshot(),
@@ -118,25 +128,23 @@ final class EpisodeListViewModel {
         }
     }
 
-    // MARK: - Paging
-
     /// Loads the next page and adds it to the list; ignored while a page is already loading.
     func loadNextPage() async {
-        guard !isLoadingPage, let requestedPage = nextPage else { return }
-        isLoadingPage = true
-        loadFailure = nil
+        if case .loadingPage = loadState { return }
+        guard let requestedPage = nextPage else { return }
+        loadState = .loadingPage
         let generation = listGeneration
         let repository = self.repository
 
-        // Its own task, so scrolling the footer away (which cancels the view's `.task`) doesn't
+        // Its own task, so scrolling the loading row away (which cancels that row's `.task`) doesn't
         // cancel the request.
         let result = await Task { try await repository.loadNextPage() }.result
 
         guard generation == listGeneration else {
             // A refresh replaced the list while this page loaded.
-            // If the new list still waits for the same page, the footer's task won't run again, so
-            // ask for it here.
-            if !isLoadingPage, loadFailure == nil, nextPage == requestedPage {
+            // If the new list still waits for the same page, the loading row's task won't run again,
+            // so ask for it here.
+            if case .idle = loadState, nextPage == requestedPage {
                 await loadNextPage()
             }
             return
@@ -146,19 +154,21 @@ final class EpisodeListViewModel {
         case .success(let list):
             apply(list)
         case .failure(let error):
-            isLoadingPage = false
-            guard !(error is CancellationError) else { return }
-            loadFailure = LoadFailure(message: error.userMessage, retry: .nextPage)
+            if error is CancellationError {
+                // A refresh may have failed meanwhile; keep its error.
+                if case .loadingPage = loadState { loadState = .idle }
+            } else {
+                loadState = .failed(message: error.userMessage, retry: .nextPage)
+            }
         }
     }
 
-    // MARK: - Refresh
-
     /// Repeats whichever load failed: the refresh or the next page.
     func retryFailedLoad() async {
-        switch loadFailure?.retry {
+        guard case .failed(_, let retry) = loadState else { return }
+        switch retry {
         case .refresh: await refresh()
-        case .nextPage, nil: await loadNextPage()
+        case .nextPage: await loadNextPage()
         }
     }
 
@@ -174,30 +184,32 @@ final class EpisodeListViewModel {
             // The gesture or view went away; nothing to report.
         } catch {
             if episodes.isEmpty {
-                loadFailure = LoadFailure(message: error.userMessage, retry: .refresh)
+                loadState = .failed(message: error.userMessage, retry: .refresh)
             } else {
                 refreshErrorMessage = error.userMessage
             }
         }
     }
 
+    private var nextPage: Int? {
+        guard let snapshot else { return 1 }
+        return snapshot.nextPage
+    }
+
     private var isStale: Bool {
         refreshPolicy.isStale(refreshedAt: lastRefreshedAt, now: now())
     }
 
-    /// Shows a new version of the list and clears the state of the old one.
+    /// Shows the snapshot and resets the page loading state.
     private func apply(_ snapshot: EpisodeSnapshot) {
-        // Only a new fetch of page 1 makes the data fresh; a page added to the same list doesn't,
-        // so a refresh error stays until then.
+        // Only successful revalidation clears a refresh error.
         if snapshot.refreshedAt != lastRefreshedAt {
             refreshErrorMessage = nil
         }
+
         listGeneration += 1
         self.snapshot = snapshot
-        seasonGroups = Dictionary(grouping: snapshot.episodes, by: \.seasonNumber)
-            .map { SeasonGroup(season: $0.key, episodes: $0.value) }
-            .sorted { ($0.season ?? .max) < ($1.season ?? .max) }
-        loadFailure = nil
-        isLoadingPage = false
+        seasonGroups = SeasonGroup.grouped(bySeason: snapshot.episodes)
+        loadState = .idle
     }
 }

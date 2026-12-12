@@ -8,10 +8,10 @@ final class CharacterListViewModel {
     private(set) var characters: [Int: CharacterDetails] = [:]
     private(set) var unavailableIDs: Set<Int> = []
 
-    @ObservationIgnored private var hasSettled = false
+    private var hasSettled = false
     /// The character request that is running, if any.
     /// Others wait for it instead of asking for the same characters again.
-    @ObservationIgnored private var inFlight: Task<Void, Never>?
+    private var inFlight: Task<Void, Never>?
     private let planner: CharacterChunkPlanner
     private let repository: any CharacterRepository
     private let loadThumbnail: LoadThumbnail

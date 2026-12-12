@@ -23,11 +23,11 @@ actor SwiftDataStore {
         try withContext { context in
             guard let list = try context.fetch(FetchDescriptor<CachedEpisodeSnapshot>()).first else { return nil }
             return EpisodeSnapshot(
-                episodes: try rows(CachedEpisode.self, in: context).map(\.value),
+                episodes: try episodeRows(in: context).map(\.value),
                 nextPage: list.nextPage,
                 totalCount: list.totalCount,
                 refreshedAt: list.refreshedAt,
-                pages: try rows(CachedPage.self, in: context).map(\.value)
+                pages: list.pages
             )
         }
     }
@@ -41,8 +41,7 @@ actor SwiftDataStore {
             } else {
                 context.insert(CachedEpisodeSnapshot(snapshot))
             }
-            try replace(CachedEpisode.self, with: snapshot.episodes, in: context)
-            try replace(CachedPage.self, with: snapshot.pages, in: context)
+            try updateEpisodeRows(to: snapshot.episodes, in: context)
             try context.save()
         }
     }
@@ -50,7 +49,11 @@ actor SwiftDataStore {
     /// The saved characters among `ids`, keyed by ID.
     func loadCharacters(ids: [Int]) throws -> [Int: StoredCharacter] {
         try withContext { context in
-            try records(ids: ids, in: context).mapValues { $0.toDomain() }
+            let descriptor = FetchDescriptor<CachedCharacter>(
+                predicate: #Predicate { ids.contains($0.characterID) }
+            )
+            let saved = try context.fetch(descriptor)
+            return Dictionary(uniqueKeysWithValues: saved.map { ($0.characterID, $0.toDomain()) })
         }
     }
 
@@ -58,58 +61,30 @@ actor SwiftDataStore {
     func save(_ characters: [StoredCharacter]) throws {
         let latest = Dictionary(characters.map { ($0.details.id, $0) }, uniquingKeysWith: { _, last in last })
         try withContext { context in
-            let saved = try records(ids: Array(latest.keys), in: context)
-            for (id, character) in latest {
-                if let record = saved[id] {
-                    record.update(character)
-                } else {
-                    context.insert(CachedCharacter(character))
-                }
-            }
+            for character in latest.values { context.insert(CachedCharacter(character)) }
             try context.save()
         }
     }
 
-    /// All rows of one kind, in list order.
-    private func rows<Record: PositionedRecord>(
-        _: Record.Type,
-        in context: ModelContext
-    ) throws -> [Record] {
-        // Sorted here: a `SortDescriptor` can't use a key path through a protocol.
-        try context.fetch(FetchDescriptor<Record>()).sorted { $0.position < $1.position }
+    private func episodeRows(in context: ModelContext) throws -> [CachedEpisode] {
+        try context.fetch(FetchDescriptor(sortBy: [SortDescriptor(\.position)]))
     }
 
     /// Compares row by row: updates the ones that changed, adds new ones and deletes leftovers.
-    private func replace<Record: PositionedRecord>(
-        _ type: Record.Type,
-        with values: [Record.Value],
+    private func updateEpisodeRows(
+        to episodes: [Episode],
         in context: ModelContext
     ) throws {
-        let saved = try rows(type, in: context)
-        for (record, value) in zip(saved, values) where record.value != value {
-            record.update(value)
+        let saved = try episodeRows(in: context)
+        for (row, episode) in zip(saved, episodes) where row.value != episode {
+            row.update(episode)
         }
-        for (position, value) in values.enumerated().dropFirst(saved.count) {
-            context.insert(Record(value, position: position))
+        for (position, episode) in episodes.enumerated().dropFirst(saved.count) {
+            context.insert(CachedEpisode(episode, position: position))
         }
-        for record in saved.dropFirst(values.count) {
-            context.delete(record)
+        for row in saved.dropFirst(episodes.count) {
+            context.delete(row)
         }
-    }
-
-    /// The database rows for these characters, keyed by ID.
-    private func records(
-        ids: [Int],
-        in context: ModelContext
-    ) throws -> [Int: CachedCharacter] {
-        let descriptor = FetchDescriptor<CachedCharacter>(
-            predicate: #Predicate { ids.contains($0.characterID) }
-        )
-        var records: [Int: CachedCharacter] = [:]
-        for record in try context.fetch(descriptor) {
-            records[record.characterID] = record
-        }
-        return records
     }
 
     /// A new context for each call, so no model object leaves the actor and a failed save leaves
@@ -128,8 +103,8 @@ actor SwiftDataStore {
         return container
     }
 
-    /// The data can be downloaded again, so a database that is damaged or can't be migrated is replaced.
-    /// One that can't even be read, as before the first unlock, is kept.
+    /// Opens the database. If it won't open, replaces it with an empty one, since the data can be downloaded again.
+    /// SwiftData's error doesn't say why it failed, so any readable file that won't open is replaced.
     private func openContainer() throws -> ModelContainer {
         try CacheFiles.prepareDirectory(directory)
         let url = directory.appending(path: Self.fileName)
@@ -146,7 +121,7 @@ actor SwiftDataStore {
 
     private func makeContainer(at url: URL) throws -> ModelContainer {
         let schema = Schema([
-            CachedEpisodeSnapshot.self, CachedEpisode.self, CachedPage.self, CachedCharacter.self,
+            CachedEpisodeSnapshot.self, CachedEpisode.self, CachedCharacter.self,
         ])
         return try ModelContainer(
             for: schema,

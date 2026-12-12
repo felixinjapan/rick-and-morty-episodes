@@ -31,7 +31,6 @@ struct SwiftDataStoreTests {
         ModelContext(try ModelContainer(
             for: CachedEpisodeSnapshot.self,
             CachedEpisode.self,
-            CachedPage.self,
             CachedCharacter.self,
             configurations: ModelConfiguration(url: directory.appending(path: SwiftDataStore.fileName))
         ))
@@ -70,7 +69,6 @@ struct SwiftDataStoreTests {
         let context = try makeContext(directory)
         #expect(try context.fetchCount(FetchDescriptor<CachedEpisodeSnapshot>()) == 1)
         #expect(try context.fetchCount(FetchDescriptor<CachedEpisode>()) == 2)
-        #expect(try context.fetchCount(FetchDescriptor<CachedPage>()) == 1)
     }
 
     @Test("Appending a page keeps the rows already saved")

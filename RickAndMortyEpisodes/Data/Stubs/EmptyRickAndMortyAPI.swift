@@ -2,7 +2,10 @@
 import Foundation
 
 struct EmptyRickAndMortyAPI: RickAndMortyAPI {
-    func episodes(page: Int) async throws -> EpisodePage {
+    func episodes(
+        page: Int,
+        ifNoneMatch revision: String?
+    ) async throws -> EpisodePage? {
         EpisodePage(episodes: [], hasNextPage: false, totalCount: 0)
     }
     func character(id: Int) async throws -> CharacterDetails { throw APIError.http(statusCode: 404) }

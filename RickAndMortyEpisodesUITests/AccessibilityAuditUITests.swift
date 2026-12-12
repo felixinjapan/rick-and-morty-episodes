@@ -2,7 +2,8 @@ import XCTest
 
 /// Audits only the checks that give the same answer every run.
 /// Contrast, clipping and Dynamic Type are left out because the audit reports false positives for
-/// them; they were checked by eye at the largest accessibility text size.
+/// them; they are checked by eye at the largest accessibility text size.
+/// Known issue there: the "Last updated" bar overlaps episode rows.
 @MainActor
 final class AccessibilityAuditUITests: XCTestCase {
     private var app: XCUIApplication!

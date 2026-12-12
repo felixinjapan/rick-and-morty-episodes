@@ -9,15 +9,14 @@ struct RickAndMortyEpisodesApp: App {
     init() {
         let configuration = AppConfiguration.production
         let repositories = AppDependencies.makeRepositories(configuration: configuration)
-        let scheduleBackgroundRefresh: @Sendable () -> Void = {
-            BackgroundRefresh.schedule(minimumInterval: configuration.freshnessInterval)
-        }
         root = AppRoot(
             repositories: repositories,
             exporter: AppDependencies.makeExporter().export,
             freshnessInterval: configuration.freshnessInterval
         )
-        self.scheduleBackgroundRefresh = scheduleBackgroundRefresh
+        scheduleBackgroundRefresh = {
+            BackgroundRefresh.schedule(minimumInterval: configuration.freshnessInterval)
+        }
     }
 
     var body: some Scene {

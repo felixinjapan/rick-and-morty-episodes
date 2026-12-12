@@ -158,6 +158,19 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.footer == .loading(page: 2))
     }
 
+    @Test("Retry does nothing once the failure has cleared")
+    func retryWithoutFailure() async {
+        let api = makeThreePageAPI()
+        let viewModel = makeViewModel(api: api)
+        await viewModel.start()
+        await viewModel.loadNextPage()
+
+        await viewModel.retryFailedLoad()
+
+        #expect(await api.requestedPages == [1])
+        #expect(viewModel.footer == .loading(page: 2))
+    }
+
     @Test("Fresh cached content is shown at once, without network requests")
     func freshCache() async throws {
         let api = makeThreePageAPI()
@@ -287,7 +300,7 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages == [1, 2, 1, 2])
     }
 
-    @Test("A page dropped by a refresh is requested again when the footer still waits for it", .timeLimit(.minutes(1)))
+    @Test("A page dropped by a refresh is requested again when the list still waits for it", .timeLimit(.minutes(1)))
     func pageDroppedByRefreshIsRequestedAgain() async {
         let api = await makeRevisionedThreePageAPI()
         let viewModel = makeViewModel(api: api)
@@ -298,7 +311,7 @@ struct EpisodeListViewModelTests {
 
         let page = Task { await viewModel.loadNextPage() }
         while !(await api.requestedPages.contains(2)) { await Task.yield() }
-        // Page 1 is unchanged, so the footer still shows page 2 and its task doesn't run again.
+        // Page 1 is unchanged, so the list still waits for page 2 and the loading row's task doesn't run again.
         await viewModel.refresh()
         await gate.open()
         await page.value
