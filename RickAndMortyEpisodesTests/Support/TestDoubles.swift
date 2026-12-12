@@ -216,6 +216,17 @@ extension CharacterDetails {
         imageURL: URL(string: "https://rickandmortyapi.com/api/character/avatar/1.jpeg")
     )
 
+    /// Rick after an episode he dies in.
+    static let deadRick = CharacterDetails(
+        id: 1,
+        name: "Rick Sanchez",
+        status: .dead,
+        species: "Human",
+        originName: "Earth (C-137)",
+        episodeCount: 52,
+        imageURL: rick.imageURL
+    )
+
     static let morty = CharacterDetails(
         id: 2,
         name: "Morty Smith",

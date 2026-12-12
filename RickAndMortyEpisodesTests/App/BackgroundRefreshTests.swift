@@ -22,7 +22,7 @@ struct BackgroundRefreshTests {
         let gate = Gate()
         await api.holdPage(1, until: gate)
         let store = try await SwiftDataStore.makeTemporary(containing: EpisodeSnapshot(
-            episodes: (1...40).map(Episode.make), nextPage: 3, totalCount: 45, refreshedAt: fixedDate
+            episodes: (1...40).map(Episode.make), nextPage: 3, refreshedAt: fixedDate
         ))
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
         let scheduleCount = OSAllocatedUnfairLock(initialState: 0)

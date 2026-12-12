@@ -1,7 +1,7 @@
 @MainActor
 struct CharacterScreens {
     let makeCharacterList: (Episode) -> CharacterListViewModel
-    /// `resolveCharacter` loads the character when the route doesn't carry its details.
+    /// `resolveCharacter` loads the character's current details; the route may carry saved ones.
     let makeCharacterDetail: (CharacterRoute, _ resolveCharacter: @escaping () async throws -> CharacterDetails)
         -> CharacterDetailViewModel
 }

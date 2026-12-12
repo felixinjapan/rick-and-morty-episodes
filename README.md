@@ -9,7 +9,7 @@ A SwiftUI app for browsing *Rick and Morty* episodes, viewing their characters, 
 ## Features
 
 - Episode list with name, air date (`dd/mm/yyyy`) and code, grouped by season and loaded page by page, with an end-of-list message once every episode is on screen.
-- Tap an episode to see its characters by ID, with names and portraits as they load. Tap a character for the image, name, status, species, origin and episode count.
+- Tap an episode to see its characters by ID, with names and portraits as they load. Tap a character for the image, name, status, species, origin and episode count, which update from the server each time you open one.
 - Export a character's details as a text file. The export button opens the iOS share sheet, and the file is written only when you pick a destination there (Save to Files, AirDrop, Mail, another app).
 - Episodes, character details and portraits are saved on disk, so the list opens offline. Pull to refresh and a "last updated" timestamp on the episode list.
 - Unit tests and UI tests that run on recorded API responses, without the network.
@@ -35,7 +35,7 @@ swiftlint --fix
 
 In Xcode, select **Pagination Demo** and press Run. It uses generated episodes and characters, and resets its separate demo cache on every run. Each episode page takes one second and each batch of characters three. To change the character delay, edit `-networkDelay 3` in the scheme's launch arguments.
 
-- **Episodes** load 12 at a time. Scroll near the bottom to load more. Page four fails once so you can tap **Retry** and continue.
+- **Episodes** load 12 at a time. Scroll near the bottom to load more. Page four fails once so you can tap **Retry** and continue. Pull to refresh downloads every loaded page again, so it takes a second per page.
 - **Characters** load in batches. Open **Episode 1**, which has 10,000 characters, and scroll down. They load 40 at a time, one batch ahead of the rows on screen.
 
 ### Launch arguments

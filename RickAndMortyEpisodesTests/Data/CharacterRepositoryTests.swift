@@ -40,19 +40,22 @@ struct CharacterRepositoryTests {
         #expect(try await store.loadCharacters(ids: [1, 2]).isEmpty)
     }
 
-    @Test("An opened character is saved, so opening it again makes no request")
-    func secondOpenMakesNoRequest() async throws {
+    @Test("Opening a character always asks the server, so a changed status shows")
+    func openingAsksTheServer() async throws {
         let api = StubAPI(characters: [1: .success(.rick)])
-        let repository = DefaultCharacterRepository.makeTemporary(api: api)
+        let store = SwiftDataStore.makeTemporary()
+        let repository = DefaultCharacterRepository.makeTemporary(api: api, store: store)
+        #expect(try await repository.character(id: 1).status == .alive)
 
-        _ = try await repository.character(id: 1)
-        let second = try await repository.character(id: 1)
+        await api.setCharacter(1, .success(.deadRick))
 
-        #expect(second == .rick)
-        #expect(await api.requestedCharacters == [1])
+        #expect(try await repository.character(id: 1) == .deadRick)
+        #expect(await api.requestedCharacters == [1, 1])
+        #expect(try await store.loadCharacter(id: 1)?.details == .deadRick)
+        #expect(await repository.characters(ids: [1]) == [1: .deadRick], "The list uses the updated details")
     }
 
-    @Test("A character opened in an earlier session is read from disk, with no request")
+    @Test("A character opened in an earlier session is read from disk when offline")
     func savedAcrossSessions() async throws {
         let store = SwiftDataStore.makeTemporary()
         let first = DefaultCharacterRepository.makeTemporary(
@@ -60,11 +63,10 @@ struct CharacterRepositoryTests {
         )
         _ = try await first.character(id: 1)
 
-        let api = StubAPI()
-        let second = DefaultCharacterRepository.makeTemporary(api: api, store: store)
+        let offline = StubAPI(characters: [1: .failure(APIError.offline)])
+        let second = DefaultCharacterRepository.makeTemporary(api: offline, store: store)
 
         #expect(try await second.character(id: 1) == .rick)
-        #expect(await api.requestedCharacters.isEmpty)
     }
 
     @Test("An episode requests only uncached IDs in one batch and saves the available details")
@@ -125,22 +127,22 @@ struct CharacterRepositoryTests {
         #expect(try await Set(store.loadCharacters(ids: [1, 2, 3]).keys) == [1])
     }
 
-    @Test("Saved details older than the maximum age are fetched again")
-    func tooOld() async throws {
+    @Test("The list fetches saved details again once they reach the maximum age")
+    func tooOld() async {
         let clock = OSAllocatedUnfairLock(initialState: fixedDate)
         let api = StubAPI(characters: [1: .success(.rick)])
         let repository = DefaultCharacterRepository.makeTemporary(
             api: api, maxAge: 3600, now: { clock.withLock { $0 } }
         )
-        _ = try await repository.character(id: 1)
+        _ = await repository.characters(ids: [1])
 
         clock.withLock { $0 = fixedDate.addingTimeInterval(3599) }
-        _ = try await repository.character(id: 1)
-        #expect(await api.requestedCharacters == [1])
+        _ = await repository.characters(ids: [1])
+        #expect(await api.requestedCharacterBatches == [[1]])
 
         clock.withLock { $0 = fixedDate.addingTimeInterval(3601) }
-        _ = try await repository.character(id: 1)
-        #expect(await api.requestedCharacters == [1, 1])
+        _ = await repository.characters(ids: [1])
+        #expect(await api.requestedCharacterBatches == [[1], [1]])
     }
 
     @Test(
@@ -188,7 +190,7 @@ struct CharacterRepositoryTests {
         let repository = DefaultCharacterRepository.makeTemporary(api: api, store: try .makeUnwritable())
 
         #expect(try await repository.character(id: 1) == .rick)
-        #expect(try await repository.character(id: 1) == .rick)
-        #expect(await api.requestedCharacters == [1])
+        #expect(await repository.characters(ids: [1]) == [1: .rick])
+        #expect(await api.requestedCharacterBatches.isEmpty)
     }
 }

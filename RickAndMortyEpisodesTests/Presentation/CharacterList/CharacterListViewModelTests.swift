@@ -94,17 +94,19 @@ struct CharacterListViewModelTests {
         #expect(viewModel.characters.count == 200)
     }
 
-    @Test("Opening a character from the list reuses loaded details and saves a fallback lookup")
+    @Test("Opening a character asks for its current details and updates its row")
     func opensCharacterFromList() async throws {
-        let repository = CharacterBatchRecorder()
+        let repository = CharacterBatchRecorder(unavailableID: 3)
         let viewModel = makeViewModel(characterIDs: Array(1...300), repository: repository)
         await viewModel.loadCharacters(visibleIDs: [4])
+        #expect(viewModel.unavailableIDs == [3])
 
         #expect(try await viewModel.character(id: 8).id == 8)
-        #expect(await repository.singleRequests.isEmpty)
-        #expect(try await viewModel.character(id: 300).id == 300)
-        #expect(try await viewModel.character(id: 300).id == 300)
-        #expect(await repository.singleRequests == [300])
+        #expect(try await viewModel.character(id: 3).id == 3)
+
+        #expect(await repository.singleRequests == [8, 3])
+        #expect(viewModel.characters[3]?.id == 3)
+        #expect(viewModel.unavailableIDs.isEmpty)
     }
 
     @Test("A fling skips intermediate rows and revisiting loaded rows makes no request", .timeLimit(.minutes(1)))

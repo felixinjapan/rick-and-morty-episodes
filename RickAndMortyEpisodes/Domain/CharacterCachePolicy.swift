@@ -1,6 +1,7 @@
 import Foundation
 
-/// Details expire so that a character's episode count catches up with new episodes.
+/// For the character list, which shows only names and portraits.
+/// Status and episode count change with new episodes, so the detail screen asks the server instead.
 struct CharacterCachePolicy: Sendable {
     let maxAge: TimeInterval
 

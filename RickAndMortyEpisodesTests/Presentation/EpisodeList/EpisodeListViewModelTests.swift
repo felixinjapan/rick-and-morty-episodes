@@ -29,7 +29,6 @@ struct EpisodeListViewModelTests {
         #expect(try await store.loadEpisodes() == EpisodeSnapshot(
             episodes: viewModel.episodes,
             nextPage: 2,
-            totalCount: 45,
             refreshedAt: fixedDate,
             pages: [.init(episodeCount: 20, revision: nil)]
         ))
@@ -42,7 +41,6 @@ struct EpisodeListViewModelTests {
         #expect(try await store.loadEpisodes() == EpisodeSnapshot(
             episodes: viewModel.episodes,
             nextPage: nil,
-            totalCount: 45,
             refreshedAt: fixedDate,
             pages: [20, 20, 5].map { .init(episodeCount: $0, revision: nil) }
         ))
@@ -160,7 +158,7 @@ struct EpisodeListViewModelTests {
         #expect(await api.requestedPages.isEmpty)
     }
 
-    @Test("Refreshing a stale cache on launch restarts pagination")
+    @Test("A stale cache is refreshed on launch")
     func staleCache() async throws {
         let api = makeThreePageAPI()
         let freshFirstPage = (1...20).map {
@@ -237,8 +235,8 @@ struct EpisodeListViewModelTests {
         #expect(viewModel.refreshErrorMessage == RepositoryError.offline.userMessage)
     }
 
-    @Test("Pull-to-refresh discards saved pages and loads page 2 again on scroll")
-    func refreshRestartsPagination() async throws {
+    @Test("Pull-to-refresh keeps the loaded pages, and scrolling continues after them")
+    func refreshKeepsLoadedPages() async throws {
         let api = makeThreePageAPI()
         let store = SwiftDataStore.makeTemporary()
         let viewModel = makeViewModel(api: api, store: store)
@@ -249,14 +247,14 @@ struct EpisodeListViewModelTests {
 
         await viewModel.refresh()
 
-        #expect(viewModel.episodes.map(\.id) == Array(1...20))
-        #expect(viewModel.footer == .loading(page: 2))
-        #expect(try await store.loadEpisodes()?.episodes.map(\.id) == Array(1...20))
-        #expect(await api.requestedPages == [1, 2, 1])
+        #expect(viewModel.episodes.map(\.id) == Array(1...40))
+        #expect(viewModel.footer == .loading(page: 3))
+        #expect(try await store.loadEpisodes()?.episodes.map(\.id) == Array(1...40))
+        #expect(await api.requestedPages == [1, 2, 1, 2])
 
         await viewModel.loadNextPage()
-        #expect(viewModel.episodes.map(\.id) == Array(1...40))
-        #expect(await api.requestedPages == [1, 2, 1, 2])
+        #expect(viewModel.episodes.map(\.id) == Array(1...45))
+        #expect(await api.requestedPages == [1, 2, 1, 2, 3])
     }
 
     @Test("A page dropped by a refresh is requested again when the list still waits for it", .timeLimit(.minutes(1)))
@@ -367,35 +365,6 @@ struct EpisodeListViewModelTests {
         await gate.open()
         await launch.value
         #expect(viewModel.episodes.count == 20)
-    }
-
-    @Test("Returning to the app rebuilds the list only when it replaced rows the user had loaded")
-    func listIdentityOnReturn() async throws {
-        let api = makeThreePageAPI()
-        let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
-        var currentDate = fixedDate
-        let viewModel = EpisodeListViewModel(
-            repository: repository, refreshPolicy: .init(staleInterval: 3600), now: { currentDate }
-        )
-        await viewModel.start()
-        await viewModel.loadNextPage()
-        await viewModel.loadNextPage()
-        try #require(viewModel.episodes.count == 40)
-
-        await viewModel.refreshIfNeeded()
-        #expect(viewModel.listIdentity == 0)
-
-        currentDate = fixedDate.addingTimeInterval(7200)
-        await viewModel.refreshIfNeeded()
-        #expect(viewModel.episodes.count == 20)
-        #expect(viewModel.listIdentity == 1)
-
-        await viewModel.refreshIfNeeded()
-        #expect(viewModel.listIdentity == 1)
-
-        await viewModel.loadNextPage()
-        await viewModel.refresh()
-        #expect(viewModel.listIdentity == 1)
     }
 
     @Test("Overlapping refreshes share one request, and the indicator stays until it finishes", .timeLimit(.minutes(1)))

@@ -7,20 +7,17 @@ import SwiftData
 @Model
 final class CachedEpisodeSnapshot {
     var nextPage: Int?
-    var totalCount: Int
     var refreshedAt: Date
     var pages: [EpisodeSnapshot.LoadedPage]
 
     init(_ snapshot: EpisodeSnapshot) {
         nextPage = snapshot.nextPage
-        totalCount = snapshot.totalCount
         refreshedAt = snapshot.refreshedAt
         pages = snapshot.pages
     }
 
     func update(_ snapshot: EpisodeSnapshot) {
         nextPage = snapshot.nextPage
-        totalCount = snapshot.totalCount
         refreshedAt = snapshot.refreshedAt
         pages = snapshot.pages
     }

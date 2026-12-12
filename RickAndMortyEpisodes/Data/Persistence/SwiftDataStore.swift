@@ -25,7 +25,6 @@ actor SwiftDataStore {
             return EpisodeSnapshot(
                 episodes: try episodeRows(in: context).map(\.value),
                 nextPage: list.nextPage,
-                totalCount: list.totalCount,
                 refreshedAt: list.refreshedAt,
                 pages: list.pages
             )

@@ -4,14 +4,14 @@ import Testing
 
 @Suite("Episode repository", TemporaryTestDirectory())
 struct EpisodeRepositoryTests {
-    @Test("Refresh makes one request and replaces the cache with page 1")
-    func refreshReplacesCachedPagesWhenCatalogueIsUnchanged() async throws {
+    @Test("Refreshing a list without page records replaces the cache with page 1")
+    func refreshWithoutPageRecordsReplacesCache() async throws {
         let api = makeThreePageAPI()
         let freshFirstPage = (1...20).map {
             Episode(id: $0, name: "Renamed \($0)", airDate: nil, code: "S01E\($0)", characterIDs: [1])
         }
         await api.setPage(1, .success(EpisodePage(episodes: freshFirstPage, hasNextPage: true, totalCount: 45)))
-        let previous = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)
+        let previous = EpisodeSnapshot(episodes: (1...45).map(Episode.make), refreshedAt: fixedDate)
         let store = try await SwiftDataStore.makeTemporary(containing: previous)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
 
@@ -35,50 +35,15 @@ struct EpisodeRepositoryTests {
         snapshot = try await repository.loadNextPage()
 
         #expect(snapshot.episodes.map(\.id) == Array(1...46))
-        #expect(snapshot.totalCount == 46)
-        #expect(await api.requestedPages == [1, 2, 3])
-    }
-
-    @Test("An episode added at the front while paging doesn't show another one twice")
-    func pagingWhenEpisodeAddedAtFront() async throws {
-        let api = makeThreePageAPI()
-        let store = SwiftDataStore.makeTemporary()
-        let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate })
-        _ = try await repository.loadNextPage()
-        // The new episode 0 pushes every other episode one place down.
-        await api.setPage(1, .success(.make(ids: 0...19, hasNextPage: true, totalCount: 46)))
-        await api.setPage(2, .success(.make(ids: 20...39, hasNextPage: true, totalCount: 46)))
-        await api.setPage(3, .success(.make(ids: 40...45, hasNextPage: false, totalCount: 46)))
-
-        var snapshot = try await repository.loadNextPage()
-        #expect(snapshot.episodes.map(\.id) == Array(0...19))
-        #expect(snapshot.nextPage == 2)
-
-        snapshot = try await repository.loadNextPage()
-        snapshot = try await repository.loadNextPage()
-
-        #expect(snapshot.episodes.map(\.id) == Array(0...45))
         #expect(snapshot.nextPage == nil)
-        #expect(try await store.loadEpisodes() == snapshot)
-    }
-
-    @Test("A server that always repeats an episode fails the page instead of loading forever")
-    func pageAlwaysRepeatsAnEpisode() async throws {
-        let api = makeThreePageAPI()
-        await api.setPage(2, .success(.make(ids: 20...39, hasNextPage: true)))
-        let repository = DefaultEpisodeRepository(api: api, store: .makeTemporary(), now: { fixedDate })
-        let firstPage = try await repository.loadNextPage()
-
-        await #expect(throws: RepositoryError.unreadableData) { try await repository.loadNextPage() }
-
-        #expect(await repository.loadCurrentSnapshot()?.episodes == firstPage.episodes)
+        #expect(await api.requestedPages == [1, 2, 3])
     }
 
     @Test("Paging continues from the saved list, so a new launch doesn't start again from page 1")
     func pagingContinuesFromSavedList() async throws {
         let api = makeThreePageAPI()
         let saved = EpisodeSnapshot(
-            episodes: (1...20).map(Episode.make), nextPage: 2, totalCount: 45, refreshedAt: fixedDate
+            episodes: (1...20).map(Episode.make), nextPage: 2, refreshedAt: fixedDate
         )
         let store = try await SwiftDataStore.makeTemporary(containing: saved)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
@@ -111,21 +76,18 @@ struct EpisodeRepositoryTests {
         #expect(await DefaultEpisodeRepository(api: StubAPI(), store: .makeTemporary()).loadCurrentSnapshot() == nil)
 
         let api = makeThreePageAPI()
-        await api.setPage(1, .success(.make(ids: 1...20, hasNextPage: true, totalCount: 46)))
-        let saved = EpisodeSnapshot(episodes: (1...45).map(Episode.make), totalCount: 45, refreshedAt: fixedDate)
+        let saved = EpisodeSnapshot(episodes: (1...45).map(Episode.make), refreshedAt: fixedDate)
         let store = try await SwiftDataStore.makeTemporary(containing: saved)
         let repository = DefaultEpisodeRepository(api: api, store: store, now: { fixedDate.addingTimeInterval(60) })
 
-        #expect(await repository.loadCurrentSnapshot()?.totalCount == 45)
-
-        // Answered from memory: a file changed behind the repository's back isn't read again.
-        try await store.save(EpisodeSnapshot(
-            episodes: [], totalCount: 99, refreshedAt: fixedDate.addingTimeInterval(30)
-        ))
         #expect(await repository.loadCurrentSnapshot() == saved)
 
-        _ = try await repository.refreshList()
-        #expect(await repository.loadCurrentSnapshot()?.totalCount == 46)
+        // Answered from memory: a file changed behind the repository's back isn't read again.
+        try await store.save(EpisodeSnapshot(episodes: [], refreshedAt: fixedDate.addingTimeInterval(30)))
+        #expect(await repository.loadCurrentSnapshot() == saved)
+
+        let refreshed = try await repository.refreshList()
+        #expect(await repository.loadCurrentSnapshot() == refreshed)
     }
 
     @Test("A page that arrives after a refresh doesn't overwrite the refreshed list", .timeLimit(.minutes(1)))

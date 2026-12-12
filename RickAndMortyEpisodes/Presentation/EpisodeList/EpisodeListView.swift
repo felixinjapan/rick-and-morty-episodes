@@ -96,7 +96,6 @@ struct EpisodeListView: View {
 
             trailingRows
         }
-        .id(viewModel.listIdentity)
         .refreshable { await viewModel.refresh() }
         .onChange(of: viewModel.refreshErrorMessage) { _, message in
             if let message { announceRefreshError(message) }

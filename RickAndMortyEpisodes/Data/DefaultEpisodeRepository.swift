@@ -61,26 +61,11 @@ actor DefaultEpisodeRepository: EpisodeRepository {
         let listChanged = generation != refreshGeneration || latest != current
         if listChanged, let latest { return latest }
 
-        // The server's list moved since the last page, so this page repeats an episode already loaded.
-        if let current, current.repeatsEpisode(in: loaded) {
-            return try await refreshMovedList(current)
-        }
-
         // Save the longer list, or a new one on first launch.
         guard let current else {
             return await save(EpisodeSnapshot(firstPage: loaded, refreshedAt: now()))
         }
         return await save(current.appending(loaded, page: page))
-    }
-
-    /// Refreshes the list instead of showing an episode twice.
-    /// Throws if the refresh finds nothing new, so a server that always repeats an episode shows
-    /// Retry instead of loading forever.
-    private func refreshMovedList(_ current: EpisodeSnapshot) async throws -> EpisodeSnapshot {
-        let refreshed = try await refreshList()
-        let foundNothingNew = current.episodes.starts(with: refreshed.episodes, by: { $0.id == $1.id })
-        if foundNothingNew { throw RepositoryError.unreadableData }
-        return refreshed
     }
 
     /// Overlapping callers share one refresh.
@@ -109,51 +94,33 @@ actor DefaultEpisodeRepository: EpisodeRepository {
 
     /// Asks the server about each loaded page, sending the revision it was saved with:
     /// - Unchanged (304): the saved episodes stay.
-    /// - Changed, with the same total and page size: that page's episodes are replaced.
-    /// - The total or a page size changed, or an episode repeats: episodes moved between pages, so
-    ///   the list restarts from a fresh page 1.
+    /// - Changed, or saved without a revision: that page's episodes are replaced.
+    /// - A changed page that is now the last one ends the check: later pages no longer exist.
+    /// New episodes are only added at the end, so the loaded pages always line up.
     /// Any failure throws before anything is saved, so the saved list and its time stay.
     private func revalidate(token: UUID) async throws -> EpisodeSnapshot {
         // Read the saved list first: in a new process (the background task) memory is still empty.
-        guard let current = await loadCurrentSnapshot() else { return try await restart(token: token) }
-        let savedPages = current.revalidatablePages
-        guard !savedPages.isEmpty else { return try await restart(token: token) }
+        guard let current = await loadCurrentSnapshot(), !current.pages.isEmpty else {
+            let firstPage = try await translatingErrors(logger: logger) { try await api.episodes(page: 1) }
+            guard refresh?.token == token else { throw CancellationError() }
+            return try await commit(EpisodeSnapshot(firstPage: firstPage, refreshedAt: now()), token: token)
+        }
 
         var checked = EpisodeSnapshot.CheckedPages()
-        for (index, savedPage) in savedPages.enumerated() {
+        for (index, savedPage) in current.pages.enumerated() {
             let response = try await translatingErrors(logger: logger) {
                 try await api.episodes(page: index + 1, ifNoneMatch: savedPage.revision)
             }
             guard refresh?.token == token else { throw CancellationError() }
 
-            guard let response else {
+            if let response {
+                checked.addChanged(response)
+            } else {
                 checked.addUnchanged(savedPage, from: current)
-                continue
             }
-            guard response.totalCount == current.totalCount,
-                  response.episodes.count == savedPage.episodeCount else {
-                return try await restart(from: index == 0 ? response : nil, token: token)
-            }
-            checked.addChanged(response)
+            if checked.reachedEnd { break }
         }
-        // The list moved between two requests, so a later page repeats an episode of an earlier one.
-        guard !checked.hasRepeatedEpisode else { return try await restart(token: token) }
-
         return try await commit(current.refreshed(with: checked, keepingPagesOf: latest, at: now()), token: token)
-    }
-
-    /// Restarts the list from page 1, downloading it unless it was just fetched.
-    private func restart(
-        from firstPage: EpisodePage? = nil,
-        token: UUID
-    ) async throws -> EpisodeSnapshot {
-        let firstPage = if let firstPage {
-            firstPage
-        } else {
-            try await translatingErrors(logger: logger) { try await api.episodes(page: 1) }
-        }
-        guard refresh?.token == token else { throw CancellationError() }
-        return try await commit(EpisodeSnapshot(firstPage: firstPage, refreshedAt: now()), token: token)
     }
 
     /// Saves a refreshed list, and drops any page still loading for the old one.

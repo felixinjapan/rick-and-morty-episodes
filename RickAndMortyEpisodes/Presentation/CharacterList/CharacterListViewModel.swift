@@ -58,13 +58,8 @@ final class CharacterListViewModel {
         unavailableIDs.removeAll()
     }
 
-    /// Returns one character for the detail screen, even if its row has not loaded.
-    /// Uses what the list already has or is loading before asking the repository.
+    /// Returns one character's current details for the detail screen, and updates its row.
     func character(id: Int) async throws -> CharacterDetails {
-        if let character = characters[id] { return character }
-        await waitForInFlightBatch()
-        try Task.checkCancellation()
-        if let character = characters[id] { return character }
         let character = try await repository.character(id: id)
         characters[id] = character
         unavailableIDs.remove(id)

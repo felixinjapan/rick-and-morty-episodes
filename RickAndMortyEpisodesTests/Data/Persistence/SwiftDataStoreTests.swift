@@ -10,7 +10,6 @@ struct SwiftDataStoreTests {
     private let snapshot = EpisodeSnapshot(
         episodes: (1...25).map(Episode.make),
         nextPage: 3,
-        totalCount: 45,
         refreshedAt: fixedDate,
         pages: [.init(episodeCount: 20, revision: #"W/"6def-abc""#), .init(episodeCount: 5, revision: nil)]
     )
@@ -67,7 +66,6 @@ struct SwiftDataStoreTests {
         let first = EpisodeSnapshot(
             episodes: (1...20).map(Episode.make),
             nextPage: 2,
-            totalCount: 45,
             refreshedAt: fixedDate,
             pages: [.init(episodeCount: 20, revision: #"W/"6def-abc""#)]
         )

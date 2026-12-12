@@ -30,6 +30,30 @@ struct CharacterDetailViewModelTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == CharacterExporter.text(for: .rick))
     }
 
+    @Test("Passed details show at once, then update from the server", .timeLimit(.minutes(1)))
+    func passedDetailsAreUpdated() async {
+        let gate = Gate()
+        let viewModel = CharacterDetailViewModel(
+            characterID: 1,
+            character: .rick,
+            loadThumbnail: PortraitLoader(
+                repository: DefaultPortraitRepository.makeTemporary(api: StubAPI())
+            ).loadThumbnail,
+            exporter: CharacterExporter(directory: TemporaryTestDirectory.current).export
+        ) {
+            await gate.wait()
+            return .deadRick
+        }
+
+        let load = Task { await viewModel.load() }
+        await Task.yield()
+        #expect(viewModel.state == .loaded(.rick))
+
+        await gate.open()
+        await load.value
+        #expect(viewModel.state == .loaded(.deadRick))
+    }
+
     @Test("An invalid portrait shows a fallback while keeping the character details")
     func invalidPortrait() async throws {
         let url = try #require(CharacterDetails.rick.imageURL)
@@ -42,7 +66,6 @@ struct CharacterDetailViewModelTests {
                 directory: TemporaryTestDirectory.current.appending(path: UUID().uuidString)
             ).export
         ) {
-            Issue.record("Loaded details should never be resolved again")
             throw RepositoryError.notFound
         }
 
@@ -107,7 +130,7 @@ struct CharacterDetailViewModelTests {
         }
     }
 
-    @Test("Passed details are ready to export without resolving the character again, and a failed write throws")
+    @Test("Passed details stay ready to export when updating them fails, and a failed write throws")
     func exportFailure() async throws {
         let blocker = try makeTemporaryBlockingFile()
         defer { try? FileManager.default.removeItem(at: blocker) }
@@ -119,12 +142,11 @@ struct CharacterDetailViewModelTests {
             ).loadThumbnail,
             exporter: CharacterExporter(directory: blocker.appending(path: "Exports")).export
         ) {
-            Issue.record("Loaded details should never be resolved again")
             throw RepositoryError.notFound
         }
 
-        #expect(viewModel.state == .loaded(.rick))
         await viewModel.load()
+        #expect(viewModel.state == .loaded(.rick))
 
         let file = try #require(viewModel.exportFile)
         #expect(throws: (any Error).self) { try file.write() }

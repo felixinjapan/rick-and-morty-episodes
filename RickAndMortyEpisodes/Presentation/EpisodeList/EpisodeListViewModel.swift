@@ -43,10 +43,6 @@ final class EpisodeListViewModel {
     // What the screen shows.
     private(set) var seasonGroups: [SeasonGroup] = []
     private(set) var refreshErrorMessage: String?
-    /// The list's `.id`.
-    /// Changes when returning to the app replaced loaded rows with a shorter list, so SwiftUI
-    /// rebuilds it from the top instead of landing mid-list.
-    private(set) var listIdentity = 0
     var episodes: [Episode] { snapshot?.episodes ?? [] }
     var lastRefreshedAt: Date? { snapshot?.refreshedAt }
     var isRefreshing: Bool { activeRefreshCount > 0 }
@@ -113,7 +109,6 @@ final class EpisodeListViewModel {
     /// Runs when the app becomes active: picks up a newer saved list, and refreshes if it is old.
     func refreshIfNeeded() async {
         guard cacheCheck == .done, !isRefreshing else { return }
-        let rowsBefore = episodes.count
         // The background task may have saved a newer list while the app was away.
         if let snapshot = await repository.loadCurrentSnapshot(),
            snapshot.refreshedAt > (lastRefreshedAt ?? .distantPast) {
@@ -122,9 +117,6 @@ final class EpisodeListViewModel {
         // Recheck: another check may have started a refresh while this one read the cache.
         if isStale, !isRefreshing {
             await refresh()
-        }
-        if episodes.count < rowsBefore {
-            listIdentity += 1
         }
     }
 
@@ -153,7 +145,8 @@ final class EpisodeListViewModel {
         switch result {
         case .success(let list):
             apply(list)
-            // The list started over and waits for the same page, so the loading row's task won't run again.
+            // A refresh by the background task or another window dropped this page. The list still
+            // waits for it, so the loading row's task won't run again.
             if nextPage == requestedPage {
                 await loadNextPage()
             }

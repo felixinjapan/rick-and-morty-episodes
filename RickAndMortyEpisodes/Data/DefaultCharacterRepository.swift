@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// Details expire by age.
+/// The character list uses saved details until they expire by age; the detail screen always asks the server.
 /// Failed fetches fall back to saved details, except for not-found responses and cancellation.
 actor DefaultCharacterRepository: CharacterRepository {
     private let api: any RickAndMortyAPI
@@ -23,13 +23,8 @@ actor DefaultCharacterRepository: CharacterRepository {
         self.now = now
     }
 
-    /// Returns the saved character if it is fresh, otherwise downloads it.
+    /// Downloads the character, or returns the saved one if that fails.
     func character(id: Int) async throws -> CharacterDetails {
-        let saved = await savedCharacter(id: id)
-        if let saved, isFresh(saved, at: now()) {
-            return saved.details
-        }
-
         do {
             let details = try await translatingErrors(logger: logger) {
                 let details = try await api.character(id: id)
@@ -39,7 +34,7 @@ actor DefaultCharacterRepository: CharacterRepository {
             await save([details])
             return details
         } catch let error as RepositoryError where error != .notFound {
-            guard let saved else { throw error }
+            guard let saved = await savedCharacters(ids: [id])[id] else { throw error }
             logger.info("Serving saved character \(id) after: \(String(describing: error), privacy: .public)")
             return saved.details
         }
@@ -79,10 +74,6 @@ actor DefaultCharacterRepository: CharacterRepository {
         at date: Date
     ) -> Bool {
         policy.isFresh(savedAt: saved.savedAt, now: date)
-    }
-
-    private func savedCharacter(id: Int) async -> StoredCharacter? {
-        await savedCharacters(ids: [id])[id]
     }
 
     /// Looks in memory first, then in the database.
